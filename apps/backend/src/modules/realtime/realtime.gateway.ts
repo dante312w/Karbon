@@ -9,7 +9,14 @@ import { roomsFor } from './rooms.js';
 
 type KarbonSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
 
-/** Canal de notificaciones. Autentica en el handshake y une el socket a sus salas. */
+/** Margen máximo de un temporizador de Node (~24,8 días): por encima se desborda. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
+/**
+ * Canal de notificaciones. Autentica en el handshake, une el socket a sus salas y lo desconecta
+ * cuando vence su access token: el cliente renueva la sesión y se reconecta con permisos al día.
+ * Así un usuario desactivado o con otro rol no sigue recibiendo eventos con un token viejo.
+ */
 @WebSocketGateway()
 export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
   private readonly logger = new Logger(RealtimeGateway.name);
@@ -32,6 +39,18 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     try {
       if (!token) throw new Error('sin token');
       const user = this.tokens.verifyAccessToken(token);
+      const expiresAt = this.tokens.expiresAt(token);
+      if (expiresAt !== null) {
+        const timer = setTimeout(
+          () => {
+            socket.disconnect(true);
+          },
+          Math.min(Math.max(expiresAt - Date.now(), 0), MAX_TIMER_MS),
+        );
+        socket.once('disconnect', () => {
+          clearTimeout(timer);
+        });
+      }
       await socket.join(roomsFor(user));
     } catch {
       this.logger.debug(`Socket rechazado desde ${socket.handshake.address}`);

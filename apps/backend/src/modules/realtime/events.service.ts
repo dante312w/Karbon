@@ -58,6 +58,15 @@ export class EventsService {
     this.emit(this.server, event, data);
   }
 
+  /**
+   * Cierra los sockets de estos usuarios (desactivados, con otra clave o con otro rol). Los que
+   * sigan habilitados se reconectan solos tras renovar la sesión, ya con sus permisos nuevos.
+   */
+  disconnectUsers(userIds: readonly string[]): void {
+    if (!this.server || userIds.length === 0) return;
+    this.server.in(userIds.map((id) => userRoom(id))).disconnectSockets(true);
+  }
+
   /** Usuarios con al menos un equipo conectado ahora (servidor único: salas en memoria). */
   connectedUsers(userIds: readonly string[]): Set<string> {
     const rooms = this.server?.sockets.adapter.rooms;

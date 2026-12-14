@@ -5,6 +5,8 @@ import { conflict, notFound } from '../../common/errors/domain-error.js';
 import { hashSecret } from '../../common/security/secret-hasher.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
+import { LoginAttemptsService } from '../auth/login-attempts.service.js';
+import { EventsService } from '../realtime/events.service.js';
 import type { CreateRoleDto, CreateUserDto, UpdateRoleDto, UpdateUserDto } from './users.dto.js';
 import { toRoleDto, toUserDto } from './users.mapper.js';
 
@@ -13,6 +15,8 @@ export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly events: EventsService,
+    private readonly attempts: LoginAttemptsService,
   ) {}
 
   async listUsers(): Promise<UserDto[]> {
@@ -97,6 +101,13 @@ export class UsersService {
       );
       return updated;
     });
+    // Una clave o PIN nuevos asignados por el administrador desbloquean la cuenta.
+    if (pinHash) this.attempts.reset(`pin:${id}`);
+    if (passwordHash) this.attempts.reset(`password:${user.username}`);
+    // Sin acceso o con otros permisos: sus equipos dejan de recibir eventos con el token viejo.
+    if (dto.isActive === false || passwordHash || dto.roleId !== undefined) {
+      this.events.disconnectUsers([id]);
+    }
     return toUserDto(user);
   }
 
@@ -114,6 +125,7 @@ export class UsersService {
         tx,
       );
     });
+    this.events.disconnectUsers([id]);
   }
 
   async listRoles(): Promise<RoleDto[]> {
@@ -153,6 +165,11 @@ export class UsersService {
       entityId: id,
       metadata: { permissions: updated.permissions },
     });
+    const members = await this.prisma.user.findMany({
+      where: { roleId: id },
+      select: { id: true },
+    });
+    this.events.disconnectUsers(members.map((member) => member.id));
     return toRoleDto(updated);
   }
 

@@ -1,4 +1,9 @@
-import type { AddOrderItemsRequest, CreateOrderRequest, OrderDto } from '@karbon/types';
+import {
+  type AddOrderItemsRequest,
+  type CreateOrderRequest,
+  ErrorCode,
+  type OrderDto,
+} from '@karbon/types';
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
 import { v7 as uuidv7 } from 'uuid';
 import type { KarbonApi } from '../api';
@@ -17,6 +22,24 @@ export interface OutboxEntry {
   /** Rechazada por el servidor (p. ej. mesa ocupada): requiere revisión del mesero. */
   failed: boolean;
   lastError: string | null;
+  /**
+   * Mesero que la tomó. Solo se reenvía con su sesión: con otra, la clave de idempotencia (que
+   * es por usuario) no protegería de duplicados y el pedido quedaría a nombre de otro mesero.
+   * `null` o ausente en entradas antiguas: cualquiera la reenvía.
+   */
+  userId?: string | null;
+}
+
+/** El servidor no pudo procesarla ahora, pero no la rechazó: se reintenta más tarde. */
+function isTransient(error: unknown): boolean {
+  if (error instanceof NetworkError) return true;
+  if (!(error instanceof ApiError)) return false;
+  return (
+    error.status === 401 ||
+    error.status === 429 ||
+    error.status >= 500 ||
+    error.code === ErrorCode.IDEMPOTENCY_IN_PROGRESS
+  );
 }
 
 interface OutboxSchema extends DBSchema {
@@ -55,7 +78,11 @@ export class Outbox {
     return entries.sort((a, b) => a.createdAt - b.createdAt);
   }
 
-  async enqueue(operation: OutboxOperation, id: string = uuidv7()): Promise<OutboxEntry> {
+  async enqueue(
+    operation: OutboxOperation,
+    id: string = uuidv7(),
+    userId: string | null = null,
+  ): Promise<OutboxEntry> {
     const entry: OutboxEntry = {
       id,
       createdAt: Date.now(),
@@ -63,6 +90,7 @@ export class Outbox {
       attempts: 0,
       failed: false,
       lastError: null,
+      userId,
     };
     await (await this.db).put('entries', entry);
     this.notify();
@@ -75,35 +103,50 @@ export class Outbox {
   }
 
   /** Intenta en línea; si no hay red, encola para reenviar después. */
-  async send(api: KarbonApi, operation: OutboxOperation): Promise<SendResult> {
+  async send(
+    api: KarbonApi,
+    operation: OutboxOperation,
+    userId: string | null = null,
+  ): Promise<SendResult> {
     const key = uuidv7();
     try {
       return { queued: false, order: await execute(api, operation, key) };
     } catch (error) {
       if (!(error instanceof NetworkError)) throw error;
-      await this.enqueue(operation, key);
+      await this.enqueue(operation, key, userId);
       return { queued: true, order: null };
     }
   }
 
-  /** Reenvía en orden. Se detiene al primer error de red; los rechazos quedan marcados. */
-  flush(api: KarbonApi): Promise<void> {
+  /** Entradas que puede reenviar este usuario (las suyas y las antiguas sin dueño). */
+  async listFor(userId: string | null): Promise<OutboxEntry[]> {
+    return (await this.list()).filter((entry) => belongsTo(entry, userId));
+  }
+
+  /**
+   * Reenvía en orden las entradas del usuario de la sesión. Ante un error pasajero (sin red,
+   * sesión vencida, servidor reiniciando, operación original aún en curso) se detiene sin
+   * marcar nada como fallido, para respetar el orden (crear antes de agregar). Solo un rechazo
+   * de negocio (4xx) queda marcado para que el mesero decida.
+   */
+  flush(api: KarbonApi, userId: string | null = null): Promise<void> {
     this.flushing ??= (async () => {
-      for (const entry of await this.list()) {
+      for (const entry of await this.listFor(userId)) {
         if (entry.failed) continue;
         try {
           await execute(api, entry.operation, entry.id);
           await this.remove(entry.id);
         } catch (error) {
-          if (error instanceof NetworkError) break;
+          const transient = isTransient(error);
           const database = await this.db;
           await database.put('entries', {
             ...entry,
             attempts: entry.attempts + 1,
-            failed: error instanceof ApiError && error.status < 500,
+            failed: !transient,
             lastError: error instanceof Error ? error.message : String(error),
           });
           this.notify();
+          if (transient) break;
         }
       }
     })().finally(() => {
@@ -115,6 +158,10 @@ export class Outbox {
   private notify(): void {
     for (const listener of this.listeners) listener();
   }
+}
+
+function belongsTo(entry: OutboxEntry, userId: string | null): boolean {
+  return entry.userId === undefined || entry.userId === null || entry.userId === userId;
 }
 
 function execute(api: KarbonApi, operation: OutboxOperation, key: string): Promise<OrderDto> {

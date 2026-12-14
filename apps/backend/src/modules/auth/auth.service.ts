@@ -12,6 +12,7 @@ import { DomainError } from '../../common/errors/domain-error.js';
 import { hashSecret, verifySecret } from '../../common/security/secret-hasher.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
+import { LoginAttemptsService } from './login-attempts.service.js';
 import { TokenService } from './token.service.js';
 
 export interface SessionMetadata {
@@ -45,20 +46,52 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly tokens: TokenService,
     private readonly audit: AuditService,
+    private readonly attempts: LoginAttemptsService,
   ) {}
 
   async login(username: string, password: string, meta: SessionMetadata): Promise<LoginResponse> {
-    const user = await this.findActiveUser({ username: username.trim().toLowerCase() });
+    const normalized = username.trim().toLowerCase();
+    const key = `password:${normalized}`;
+    this.attempts.assertAllowed(key);
+    const user = await this.findActiveUser({ username: normalized });
     const valid = await verifySecret(password, user?.passwordHash ?? (await this.dummyHash));
-    if (!user || !valid) throw INVALID_CREDENTIALS();
+    if (!user || !valid) {
+      await this.failed(key, user?.id ?? null, 'password', meta);
+      throw INVALID_CREDENTIALS();
+    }
+    this.attempts.succeed(key);
     return this.startSession(user, meta);
   }
 
   async pinLogin(userId: string, pin: string, meta: SessionMetadata): Promise<LoginResponse> {
+    const key = `pin:${userId}`;
+    this.attempts.assertAllowed(key);
     const user = await this.findActiveUser({ id: userId });
     const valid = await verifySecret(pin, user?.pinHash ?? (await this.dummyHash));
-    if (!user?.pinHash || !valid) throw INVALID_CREDENTIALS();
+    if (!user?.pinHash || !valid) {
+      await this.failed(key, user?.id ?? null, 'pin', meta);
+      throw INVALID_CREDENTIALS();
+    }
+    this.attempts.succeed(key);
     return this.startSession(user, meta);
+  }
+
+  /** Cuenta el fallo y, si bloquea la cuenta, lo deja en la auditoría. */
+  private async failed(
+    key: string,
+    userId: string | null,
+    method: 'password' | 'pin',
+    meta: SessionMetadata,
+  ): Promise<void> {
+    if (!this.attempts.fail(key) || !userId) return;
+    await this.audit.log({
+      userId,
+      action: 'auth.locked',
+      entity: 'user',
+      entityId: userId,
+      ipAddress: meta.ipAddress ?? null,
+      metadata: { method },
+    });
   }
 
   /** Sesión para un usuario recién creado por el asistente de primer arranque. */

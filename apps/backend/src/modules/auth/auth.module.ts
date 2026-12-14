@@ -6,6 +6,7 @@ import { AuthGuard } from '../../common/auth/auth.guard.js';
 import type { EnvironmentVariables } from '../../config/env.validation.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { LoginAttemptsService } from './login-attempts.service.js';
 import { TokenService } from './token.service.js';
 
 @Global()
@@ -21,7 +22,12 @@ import { TokenService } from './token.service.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, TokenService, { provide: APP_GUARD, useClass: AuthGuard }],
-  exports: [TokenService, AuthService],
+  providers: [
+    AuthService,
+    TokenService,
+    LoginAttemptsService,
+    { provide: APP_GUARD, useClass: AuthGuard },
+  ],
+  exports: [TokenService, AuthService, LoginAttemptsService],
 })
 export class AuthModule {}

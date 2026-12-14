@@ -20,7 +20,7 @@ import { dateRange, pageArgs, paginated } from '../../common/http/pagination.js'
 import { decimalToMinor, minorToDecimal } from '../../common/money.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import type { Db } from '../../prisma/prisma.types.js';
+import type { Db, Tx } from '../../prisma/prisma.types.js';
 import { AuditService } from '../audit/audit.service.js';
 import { DomainEventsService } from '../realtime/domain-events.service.js';
 import { EVENT_ROOMS, EventsService } from '../realtime/events.service.js';
@@ -51,13 +51,31 @@ export class CashService {
     private readonly audit: AuditService,
   ) {}
 
-  async requireOpenSession(db: Db): Promise<{ id: string }> {
-    const session = await db.cashSession.findFirst({
-      where: { status: CashSessionStatus.OPEN },
-      select: { id: true },
-    });
+  /**
+   * Caja abierta con bloqueo compartido (`FOR SHARE`) hasta que termine la transacción. Varios
+   * cobros conviven, pero el cierre (`FOR UPDATE`) espera a que confirmen y los cuenta en el
+   * arqueo; si el cierre llegó primero, al liberarse la fila ya no está abierta y se rechaza.
+   * Sin este bloqueo un pago podía quedar ligado a una caja ya cerrada y fuera de su arqueo.
+   * Debe llamarse dentro de una transacción interactiva.
+   */
+  async requireOpenSession(tx: Tx): Promise<{ id: string }> {
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM cash_sessions
+       WHERE status = ${CashSessionStatus.OPEN}::cash_session_status
+       FOR SHARE`;
+    const session = rows[0];
     if (!session) throw conflict(ErrorCode.CASH_SESSION_REQUIRED, 'Abre la caja antes de cobrar');
     return session;
+  }
+
+  /** Bloqueo compartido de una caja concreta; falla si ya no está abierta. */
+  async lockOpenSession(tx: Tx, sessionId: string, message: string): Promise<void> {
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM cash_sessions
+       WHERE id = ${sessionId}::uuid
+         AND status = ${CashSessionStatus.OPEN}::cash_session_status
+       FOR SHARE`;
+    if (rows.length === 0) throw conflict(ErrorCode.CONFLICT, message);
   }
 
   async current(): Promise<CashSessionSummaryDto | null> {
@@ -195,22 +213,28 @@ export class CashService {
 
   async addMovement(dto: CreateCashMovementDto, user: AuthenticatedUser): Promise<CashMovementDto> {
     const currency = await this.settings.currency();
-    const session = await this.requireOpenSession(this.prisma);
-    const movement = await this.prisma.cashMovement.create({
-      data: {
-        cashSessionId: session.id,
-        userId: user.id,
-        type: dto.type,
-        amount: minorToDecimal(dto.amount, currency),
-        description: dto.description,
-      },
-    });
-    await this.audit.log({
-      userId: user.id,
-      action: `cash.${dto.type.toLowerCase()}`,
-      entity: 'cash_session',
-      entityId: session.id,
-      metadata: { amount: dto.amount, description: dto.description },
+    const movement = await this.prisma.$transaction(async (tx) => {
+      const session = await this.requireOpenSession(tx);
+      const created = await tx.cashMovement.create({
+        data: {
+          cashSessionId: session.id,
+          userId: user.id,
+          type: dto.type,
+          amount: minorToDecimal(dto.amount, currency),
+          description: dto.description,
+        },
+      });
+      await this.audit.log(
+        {
+          userId: user.id,
+          action: `cash.${dto.type.toLowerCase()}`,
+          entity: 'cash_session',
+          entityId: session.id,
+          metadata: { amount: dto.amount, description: dto.description },
+        },
+        tx,
+      );
+      return created;
     });
     return toCashMovementDto(movement, currency);
   }
@@ -229,19 +253,22 @@ export class CashService {
   async createExpense(dto: CreateExpenseDto, user: AuthenticatedUser): Promise<ExpenseDto> {
     const currency = await this.settings.currency();
     const fromDrawer = dto.paidFromCash === true && dto.paymentMethod === PaymentMethod.CASH;
-    const session = fromDrawer ? await this.requireOpenSession(this.prisma) : null;
-    const expense = await this.prisma.expense.create({
-      data: {
-        category: dto.category.trim(),
-        description: dto.description.trim(),
-        amount: minorToDecimal(dto.amount, currency),
-        paymentMethod: dto.paymentMethod,
-        supplierId: dto.supplierId ?? null,
-        cashSessionId: session?.id ?? null,
-        userId: user.id,
-        reference: dto.reference ?? null,
-        incurredAt: dto.incurredAt ? new Date(dto.incurredAt) : new Date(),
-      },
+    const expense = await this.prisma.$transaction(async (tx) => {
+      // Sale del cajón: se liga a la caja abierta con el mismo bloqueo que un cobro.
+      const session = fromDrawer ? await this.requireOpenSession(tx) : null;
+      return tx.expense.create({
+        data: {
+          category: dto.category.trim(),
+          description: dto.description.trim(),
+          amount: minorToDecimal(dto.amount, currency),
+          paymentMethod: dto.paymentMethod,
+          supplierId: dto.supplierId ?? null,
+          cashSessionId: session?.id ?? null,
+          userId: user.id,
+          reference: dto.reference ?? null,
+          incurredAt: dto.incurredAt ? new Date(dto.incurredAt) : new Date(),
+        },
+      });
     });
     return toExpenseDto(expense, currency);
   }
@@ -264,20 +291,22 @@ export class CashService {
   }
 
   async deleteExpense(id: string, user: AuthenticatedUser): Promise<void> {
-    const expense = await this.prisma.expense.findUnique({
-      where: { id },
-      include: { cashSession: true },
-    });
-    if (!expense) throw notFound('El gasto');
-    if (expense.cashSession?.status === CashSessionStatus.CLOSED) {
-      throw conflict(ErrorCode.CONFLICT, 'El gasto pertenece a una caja cerrada');
-    }
-    await this.prisma.expense.delete({ where: { id } });
-    await this.audit.log({
-      userId: user.id,
-      action: 'expense.delete',
-      entity: 'expense',
-      entityId: id,
+    await this.prisma.$transaction(async (tx) => {
+      const expense = await tx.expense.findUnique({ where: { id } });
+      if (!expense) throw notFound('El gasto');
+      // Un gasto de una caja que se está cerrando no se borra a mitad del arqueo.
+      if (expense.cashSessionId) {
+        await this.lockOpenSession(
+          tx,
+          expense.cashSessionId,
+          'El gasto pertenece a una caja cerrada',
+        );
+      }
+      await tx.expense.delete({ where: { id } });
+      await this.audit.log(
+        { userId: user.id, action: 'expense.delete', entity: 'expense', entityId: id },
+        tx,
+      );
     });
   }
 

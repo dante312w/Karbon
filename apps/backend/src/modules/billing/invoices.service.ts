@@ -87,6 +87,13 @@ export class InvoicesService {
     const breakdown = await this.receipts.breakdownForOrder(orderId);
     const customerId = dto.customerId ?? order.customerId;
     const invoice = await this.prisma.$transaction(async (tx) => {
+      // Dos emisiones simultáneas del mismo pedido: la segunda espera el bloqueo y devuelve el
+      // documento de la primera en vez de gastar otro consecutivo.
+      await tx.$executeRaw`SELECT 1 FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`;
+      const issued = await tx.invoice.findFirst({
+        where: { orderId, documentType, status: { not: InvoiceStatus.VOIDED } },
+      });
+      if (issued) return issued;
       const taken = await this.config.takeNextNumber(tx, documentType);
       const range = await tx.numberingRange.findUniqueOrThrow({ where: { id: taken.rangeId } });
       const issuedAt = new Date();
