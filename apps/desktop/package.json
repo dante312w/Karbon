@@ -16,11 +16,11 @@
     "test": "vitest run",
     "start": "electron .",
     "icon": "node scripts/generate-icon.ts",
-    "package": "npm run stage && electron-builder --dir",
+    "package": "install-electron && npm run stage && electron-builder --dir",
     "clean": "node -e \"for (const d of ['dist','dist-electron','release','staging']) require('node:fs').rmSync(d,{recursive:true,force:true})\"",
     "stage": "node scripts/stage-resources.ts",
     "dev:embedded": "npm run stage && electron . --embedded",
-    "release": "npm run stage && electron-builder --publish never"
+    "release": "install-electron && npm run stage && electron-builder --publish never"
   },
   "devDependencies": {
     "@hookform/resolvers": "^5.9.1",

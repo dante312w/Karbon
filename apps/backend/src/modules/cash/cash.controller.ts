@@ -92,6 +92,7 @@ export class CashController {
   }
 
   @Post('cash-sessions/current/movements')
+  @Idempotent()
   @RequirePermissions(Permission.CASH_MOVEMENTS)
   @ApiOperation({ summary: 'Ingreso o retiro de efectivo de la caja abierta' })
   addMovement(
@@ -108,6 +109,7 @@ export class CashController {
   }
 
   @Post('expenses')
+  @Idempotent()
   @RequirePermissions(Permission.EXPENSES_WRITE)
   createExpense(
     @Body() dto: CreateExpenseDto,

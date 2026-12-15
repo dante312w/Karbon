@@ -329,11 +329,16 @@ export function createApi(http: HttpClient) {
       close: (id: string, body: CloseCashSessionRequest) =>
         http.post<CashSessionSummaryDto>(`/cash-sessions/${id}/close`, body),
       movements: (id: string) => http.get<CashMovementDto[]>(`/cash-sessions/${id}/movements`),
-      addMovement: (body: CreateCashMovementRequest) =>
-        http.post<CashMovementDto>('/cash-sessions/current/movements', body),
+      addMovement: (body: CreateCashMovementRequest, idempotencyKey?: string) =>
+        http.post<CashMovementDto>(
+          '/cash-sessions/current/movements',
+          body,
+          idempotencyKey ? { idempotencyKey } : {},
+        ),
       expenses: (query: PageQuery & { from?: string; to?: string; cashSessionId?: string } = {}) =>
         http.get<Paginated<ExpenseDto>>(`/expenses${queryString(query)}`),
-      createExpense: (body: CreateExpenseRequest) => http.post<ExpenseDto>('/expenses', body),
+      createExpense: (body: CreateExpenseRequest, idempotencyKey?: string) =>
+        http.post<ExpenseDto>('/expenses', body, idempotencyKey ? { idempotencyKey } : {}),
       removeExpense: (id: string) => http.delete(`/expenses/${id}`),
     },
     invoices: {

@@ -1,7 +1,6 @@
 import {
   newClientId,
   queryKeys,
-  useApi,
   useCategories,
   useHasPermission,
   useMoney,
@@ -47,12 +46,11 @@ import { vibrate } from '../lib/haptics';
  * Sirve para agregar a un pedido existente o para abrir uno nuevo (mesa o cuenta sin mesa).
  */
 export default function TakeOrderPage() {
-  const api = useApi();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const terms = useTerminology();
   const money = useMoney();
-  const { outbox } = useOutbox();
+  const { send: sendOrQueue } = useOutbox();
   const canSend = useHasPermission(Permission.ORDERS_SEND);
   const { orderId } = useParams();
   const [params] = useSearchParams();
@@ -103,8 +101,8 @@ export default function TakeOrderPage() {
     try {
       const items = cart.toItems();
       const result = orderId
-        ? await outbox.send(api, { kind: 'addItems', orderId, body: { items, send } })
-        : await outbox.send(api, {
+        ? await sendOrQueue({ kind: 'addItems', orderId, body: { items, send } })
+        : await sendOrQueue({
             kind: 'createOrder',
             body: {
               id: newClientId(),

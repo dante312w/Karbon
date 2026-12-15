@@ -3,6 +3,7 @@ import {
   type ExecutionContext,
   HttpStatus,
   Injectable,
+  Logger,
   type NestInterceptor,
   UseInterceptors,
 } from '@nestjs/common';
@@ -17,6 +18,8 @@ import { badRequest, conflict } from '../errors/domain-error.js';
 
 const HEADER = 'idempotency-key';
 const KEY_PATTERN = /^[\w-]{8,100}$/;
+/** Las transacciones más largas duran 20 s: pasado este margen nadie está ejecutando la clave. */
+const ABANDONED_AFTER_MS = 2 * 60 * 1000;
 
 /**
  * Hace idempotente una operación cuando el cliente envía `Idempotency-Key`: el primer intento
@@ -25,6 +28,8 @@ const KEY_PATTERN = /^[\w-]{8,100}$/;
  */
 @Injectable()
 export class IdempotencyInterceptor implements NestInterceptor {
+  private readonly logger = new Logger(IdempotencyInterceptor.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly reflector: Reflector,
@@ -47,19 +52,25 @@ export class IdempotencyInterceptor implements NestInterceptor {
       switchMap((stored) => {
         if (stored !== null) return of(stored);
         return next.handle().pipe(
-          switchMap((body: unknown) =>
-            from(
-              this.prisma.idempotencyKey.update({
-                where,
-                data: { statusCode, response: body ?? Prisma.JsonNull },
-              }),
-            ).pipe(map(() => body)),
-          ),
+          // Solo un fallo de la operación libera la clave para que el cliente pueda reintentar.
           catchError((error: unknown) =>
-            // Un fallo libera la clave para que el cliente pueda reintentar.
             from(this.prisma.idempotencyKey.deleteMany({ where: { userId, key } })).pipe(
               switchMap(() => throwError(() => error)),
             ),
+          ),
+          // La operación ya se confirmó: si guardar la respuesta falla, la clave NO se libera
+          // (liberarla dejaría que un reintento la ejecutara dos veces). Queda "en curso" y se
+          // recupera con la regla de claves abandonadas de `claim`.
+          switchMap((body: unknown) =>
+            from(
+              this.prisma.idempotencyKey
+                .update({ where, data: { statusCode, response: body ?? Prisma.JsonNull } })
+                .catch((error: unknown) => {
+                  this.logger.error(
+                    `No se guardó la respuesta idempotente de ${route}: ${String(error)}`,
+                  );
+                }),
+            ).pipe(map(() => body)),
           ),
         );
       }),
@@ -85,6 +96,18 @@ export class IdempotencyInterceptor implements NestInterceptor {
       );
     }
     if (existing.statusCode === null) {
+      // Una clave "en curso" más vieja que cualquier operación posible quedó abandonada (el
+      // servidor se reinició a mitad): se reclama de forma atómica y se ejecuta de nuevo.
+      const reclaimed = await this.prisma.idempotencyKey.updateMany({
+        where: {
+          userId,
+          key,
+          statusCode: null,
+          createdAt: { lt: new Date(Date.now() - ABANDONED_AFTER_MS) },
+        },
+        data: { createdAt: new Date() },
+      });
+      if (reclaimed.count === 1) return null;
       throw conflict(
         ErrorCode.IDEMPOTENCY_IN_PROGRESS,
         'La operación original todavía está en curso',
