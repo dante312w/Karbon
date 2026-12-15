@@ -23,7 +23,7 @@
     "release": "install-electron && npm run stage && electron-builder --publish never"
   },
   "devDependencies": {
-    "@hookform/resolvers": "^5.9.1",
+    "@hookform/resolvers": "^7.0.15",
     "@karbon/client": "^0.1.0",
     "@karbon/types": "*",
     "@karbon/ui": "*",
