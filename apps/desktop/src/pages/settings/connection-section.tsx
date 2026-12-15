@@ -1,13 +1,17 @@
-import { queryKeys, useApi } from '@karbon/client';
-import { Badge, Button, Spinner } from '@karbon/ui';
+import { queryKeys, useApi, useApiMutation, useHasPermission } from '@karbon/client';
+import { Permission } from '@karbon/types';
+import { Badge, Button, notifyError, Spinner, Switch, toast } from '@karbon/ui';
 import { useQuery } from '@tanstack/react-query';
 import {
   DownloadIcon,
+  LockIcon,
   type LucideIcon,
   ShieldCheckIcon,
   SmartphoneIcon,
   TabletIcon,
 } from 'lucide-react';
+import { useState } from 'react';
+import { ConfirmDialog } from '../../components/confirm-dialog';
 import { QrCode } from '../../components/qr-code';
 import { useRuntime } from '../../lib/runtime-context';
 import { Section } from './section';
@@ -92,6 +96,7 @@ export function ConnectionSection() {
                 </Button>
               </div>
             </div>
+            <HttpsOnlySwitch enabled={certificate.data.httpsOnly} />
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">
@@ -100,6 +105,62 @@ export function ConnectionSection() {
           </p>
         )}
       </Section>
+    </div>
+  );
+}
+
+/**
+ * Modo solo HTTPS: los celulares, tablets y otros equipos dejan de entrar por HTTP. Esta caja
+ * sigue funcionando y el certificado se sigue descargando con el QR de arriba.
+ */
+function HttpsOnlySwitch({ enabled }: { enabled: boolean }) {
+  const api = useApi();
+  const canWrite = useHasPermission(Permission.SETTINGS_WRITE);
+  const [confirming, setConfirming] = useState(false);
+  const update = useApiMutation(
+    (next: boolean) => api.system.setHttpsOnly({ enabled: next }),
+    [[...queryKeys.system, 'certificate']],
+    {
+      onSuccess: (info) => {
+        toast.success(
+          info.httpsOnly
+            ? 'Solo conexiones seguras: los demás equipos entran por HTTPS'
+            : 'Los equipos de la red pueden volver a entrar por HTTP',
+        );
+      },
+    },
+  );
+
+  return (
+    <div className="flex flex-col gap-2 border-t pt-3">
+      <Switch
+        checked={enabled}
+        disabled={!canWrite || update.isPending}
+        label="Solo conexiones seguras (HTTPS)"
+        onCheckedChange={(next) => {
+          if (next) setConfirming(true);
+          else update.mutate(false, { onError: notifyError });
+        }}
+      />
+      <p className="text-xs text-muted-foreground">
+        {enabled ? (
+          <>
+            <LockIcon className="inline size-3" /> Los celulares, tablets y otros equipos solo se
+            conectan por HTTPS. Esta caja sigue funcionando y el certificado se descarga igual con
+            el código de arriba.
+          </>
+        ) : (
+          'Actívalo cuando todos los celulares y tablets tengan el certificado instalado: así nadie en la red puede leer los pedidos ni las sesiones.'
+        )}
+      </p>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title="¿Permitir solo conexiones seguras?"
+        description="Los celulares, tablets y otros equipos que no tengan el certificado instalado dejarán de conectarse hasta instalarlo. Esta caja sigue funcionando y puedes desactivarlo cuando quieras."
+        confirmLabel="Activar"
+        onConfirm={() => update.mutateAsync(true)}
+      />
     </div>
   );
 }
