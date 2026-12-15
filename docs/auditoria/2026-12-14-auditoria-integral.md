@@ -2,7 +2,7 @@
 
 - **Fecha:** 14 de diciembre de 2026
 - **Commit auditado:** `a8d2c07` (`origin/develop`, "Merge pull request #8"), descargado con `git fetch` + `git merge --ff-only` en la rama local `develop`.
-- **Correcciones:** rama `fix/auditoria-integridad` (desde `a8d2c07`, sin commits todavía; ver §9).
+- **Correcciones:** rama `fix/auditoria-integridad`, commit `0b6e39f` sobre `a8d2c07`, publicada en GitHub (PR hacia `develop` pendiente; ver §9).
 - **Alcance:** backend, cliente compartido, PWA, escritorio/instalador, base de datos, CI y repositorio. Guía seguida: `Auditorias/AuditoriaKarbon.txt`.
 - **Método:** lectura de código + pruebas automáticas reales contra `karbon_test` (Postgres 18 en Docker). Cada hallazgo indica si se verificó con prueba o solo por inspección.
 
