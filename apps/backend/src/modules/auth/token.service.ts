@@ -68,6 +68,14 @@ export class TokenService {
     };
   }
 
+  /** Momento (epoch ms) en que vence un access token ya verificado; null si no trae `exp`. */
+  expiresAt(token: string): number | null {
+    const decoded: unknown = this.jwt.decode(token);
+    const exp =
+      typeof decoded === 'object' && decoded !== null && 'exp' in decoded ? decoded.exp : null;
+    return typeof exp === 'number' ? exp * 1000 : null;
+  }
+
   generateRefreshToken(): string {
     return randomBytes(48).toString('base64url');
   }

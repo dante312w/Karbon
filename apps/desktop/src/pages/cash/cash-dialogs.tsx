@@ -1,4 +1,4 @@
-import { queryKeys, useApi, useApiMutation, useMoney } from '@karbon/client';
+import { newClientId, queryKeys, useApi, useApiMutation, useMoney } from '@karbon/client';
 import { type CashSessionSummaryDto, CashMovementType, PaymentMethod } from '@karbon/types';
 import {
   Button,
@@ -185,8 +185,10 @@ export function MovementDialog({ onClose }: { onClose: () => void }) {
   const [type, setType] = useState<CashMovementType>(CashMovementType.WITHDRAWAL);
   const [amount, setAmount] = useState(0);
   const [description, setDescription] = useState('');
+  // Una clave por diálogo: un reintento por red inestable no registra el movimiento dos veces.
+  const [attemptKey] = useState(newClientId);
   const save = useApiMutation(
-    () => api.cash.addMovement({ type, amount, description: description.trim() }),
+    () => api.cash.addMovement({ type, amount, description: description.trim() }, attemptKey),
     [queryKeys.cash],
     {
       onSuccess: () => {
@@ -273,16 +275,20 @@ export function ExpenseDialog({
   const [method, setMethod] = useState<PaymentMethod>(PaymentMethod.CASH);
   const [fromCash, setFromCash] = useState(hasOpenSession);
   const [reference, setReference] = useState('');
+  const [attemptKey] = useState(newClientId);
   const save = useApiMutation(
     () =>
-      api.cash.createExpense({
-        category,
-        description: description.trim(),
-        amount,
-        paymentMethod: method,
-        paidFromCash: method === PaymentMethod.CASH && fromCash,
-        reference: reference.trim() || null,
-      }),
+      api.cash.createExpense(
+        {
+          category,
+          description: description.trim(),
+          amount,
+          paymentMethod: method,
+          paidFromCash: method === PaymentMethod.CASH && fromCash,
+          reference: reference.trim() || null,
+        },
+        attemptKey,
+      ),
     [queryKeys.cash, queryKeys.expenses, queryKeys.reports],
     {
       onSuccess: () => {

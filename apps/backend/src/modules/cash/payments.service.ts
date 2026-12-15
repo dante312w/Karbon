@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import {
-  CashSessionStatus,
   ErrorCode,
   KitchenTicketStatus,
   OrderItemStatus,
@@ -147,24 +146,25 @@ export class PaymentsService {
     let ingredientIds: string[] = [];
     const target = await this.prisma.payment.findUnique({
       where: { id: paymentId },
-      select: { orderId: true },
+      select: { orderId: true, cashSessionId: true },
     });
     if (!target) throw notFound('El pago');
     const currency = await this.settings.currency();
 
     const order = await this.prisma.$transaction(
       async (tx) => {
+        // Mismo orden de bloqueo que el cobro (caja → pedido): un cierre simultáneo espera a
+        // que la anulación confirme, o la anulación se rechaza si la caja ya se cerró.
+        await this.cash.lockOpenSession(
+          tx,
+          target.cashSessionId,
+          'Solo se anulan pagos de la caja abierta',
+        );
         // Con el pedido bloqueado, dos anulaciones simultáneas del mismo pago no pasan ambas.
         const locked = await this.store.lock(tx, target.orderId);
-        const payment = await tx.payment.findUniqueOrThrow({
-          where: { id: paymentId },
-          include: { cashSession: { select: { status: true } } },
-        });
+        const payment = await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
         if (payment.status !== PaymentStatus.COMPLETED)
           throw conflict(ErrorCode.CONFLICT, 'El pago ya fue anulado');
-        if (payment.cashSession.status !== CashSessionStatus.OPEN) {
-          throw conflict(ErrorCode.CONFLICT, 'Solo se anulan pagos de la caja abierta');
-        }
         await tx.payment.update({
           where: { id: paymentId },
           data: {

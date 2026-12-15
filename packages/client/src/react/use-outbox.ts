@@ -1,20 +1,34 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Outbox, type OutboxEntry } from '../offline/outbox';
+import { Outbox, type OutboxEntry, type OutboxOperation, type SendResult } from '../offline/outbox';
 import { useKarbon } from './context';
+import { useSession } from './session';
 
 let shared: Outbox | null = null;
 
-/** Cola offline de la terminal: estado, reenvío automático al volver la red y descarte manual. */
+/**
+ * Cola offline de la terminal: estado, reenvío automático al volver la red y descarte manual.
+ * Cada entrada pertenece al mesero que la tomó: en un celular compartido, cada quien ve y
+ * reenvía solo lo suyo (y lo hace con su propia sesión).
+ */
 export function useOutbox() {
   const { api, socket } = useKarbon();
+  const userId = useSession()?.user.id ?? null;
   const [outbox] = useState(() => (shared ??= new Outbox()));
   const [entries, setEntries] = useState<OutboxEntry[]>([]);
 
   const refresh = useCallback(() => {
-    void outbox.list().then(setEntries);
-  }, [outbox]);
+    void outbox.listFor(userId).then(setEntries);
+  }, [outbox, userId]);
 
-  const flush = useCallback(() => outbox.flush(api), [outbox, api]);
+  const flush = useCallback(
+    () => (userId ? outbox.flush(api, userId) : Promise.resolve()),
+    [outbox, api, userId],
+  );
+
+  const send = useCallback(
+    (operation: OutboxOperation): Promise<SendResult> => outbox.send(api, operation, userId),
+    [outbox, api, userId],
+  );
 
   useEffect(() => {
     refresh();
@@ -35,6 +49,7 @@ export function useOutbox() {
 
   return {
     outbox,
+    send,
     entries,
     pending: entries.filter((entry) => !entry.failed),
     failed: entries.filter((entry) => entry.failed),

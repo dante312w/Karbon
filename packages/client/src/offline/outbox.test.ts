@@ -56,4 +56,31 @@ describe('Outbox', () => {
     expect(entry?.failed).toBe(true);
     expect(entry?.lastError).toBe('Mesa ocupada');
   });
+
+  it.each([
+    ['sesión vencida', new ApiError(401, 'UNAUTHENTICATED', 'Sesión requerida')],
+    ['operación original en curso', new ApiError(409, 'IDEMPOTENCY_IN_PROGRESS', 'En curso')],
+    ['servidor reiniciando', new ApiError(500, 'INTERNAL', 'Error')],
+  ])('con %s no la marca como fallida y conserva el orden', async (_case, error) => {
+    const outbox = new Outbox(`test-${Math.random()}`);
+    await outbox.enqueue(operation, 'a', 'u1');
+    await outbox.enqueue(operation, 'b', 'u1');
+    const api = fakeApi(() => Promise.reject(error));
+    await outbox.flush(api, 'u1');
+    const entries = await outbox.list();
+    expect(entries.map((entry) => entry.failed)).toEqual([false, false]);
+    // Se detuvo en la primera: la segunda ni se intentó.
+    expect(api.orders.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('en un celular compartido solo reenvía lo del mesero de la sesión', async () => {
+    const outbox = new Outbox(`test-${Math.random()}`);
+    await outbox.enqueue(operation, 'de-laura', 'laura');
+    const api = fakeApi(() => Promise.resolve(ORDER));
+    await outbox.flush(api, 'camila');
+    expect(api.orders.create).not.toHaveBeenCalled();
+    expect(await outbox.listFor('camila')).toHaveLength(0);
+    await outbox.flush(api, 'laura');
+    expect(await outbox.list()).toHaveLength(0);
+  });
 });
