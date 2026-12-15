@@ -190,10 +190,11 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 
 - `npm audit --omit=dev`: 1 crítica, 11 altas, 2 moderadas, todas con arreglo disponible. Dependabot inactivo (§0). Requiere `npm audit fix` / actualizar y volver a correr toda la batería (no se instalaron dependencias en esta auditoría).
 
-### KRB-10 · HTTP en claro junto a HTTPS (H-05) — ALTO — Pendiente
+### KRB-10 · HTTP en claro junto a HTTPS (H-05) — ALTO — Corregido (rama `feature/solo-https`)
 
 - **Dónde:** `apps/backend/src/main.ts:43, 62-66`; ADR 0003.
 - **Solución:** opción "Solo HTTPS" en Configuración → Sistema que, una vez instalada la CA en los equipos, deje el puerto 3000 escuchando solo en `127.0.0.1` (la caja) o redirija a HTTPS.
+- **Corrección:** interruptor "Solo conexiones seguras (HTTPS)" en Configuración → Celulares, junto al certificado. Con el modo activo, HTTP solo atiende a este equipo, la descarga de la CA y la salud; las páginas se redirigen a HTTPS, la API responde `HTTPS_REQUIRED` y Socket.io rechaza la conexión. Sin reiniciar el servidor. Ver [ADR 0016](../adr/0016-modo-solo-https.md).
 
 ### KRB-11 · Tokens en `localStorage` y CSP desactivada (H-04) — MEDIO — Pendiente
 
@@ -256,7 +257,7 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 | KRB-05 | Cola offline en celular compartido | A       | ALTO      | Media                                   | P1        | Corregido          |
 | KRB-08 | Sin CI, `main` vacía, repo público | J       | ALTO      | Alta                                    | P1        | Pendiente          |
 | KRB-09 | Dependencias vulnerables           | J       | ALTO      | Media                                   | P1        | Pendiente          |
-| KRB-10 | HTTP en claro                      | A       | ALTO      | Media                                   | P2        | Pendiente          |
+| KRB-10 | HTTP en claro                      | A       | ALTO      | Media                                   | P2        | Corregido          |
 | KRB-12 | Respaldos                          | H       | ALTO      | Media                                   | P2        | Pendiente          |
 | KRB-06 | Idempotencia                       | A       | MEDIO     | Baja                                    | P2        | Corregido en parte |
 | KRB-11 | Tokens en localStorage, sin CSP    | B       | MEDIO     | Baja                                    | P3        | Pendiente          |

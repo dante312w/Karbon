@@ -1,6 +1,6 @@
 # ADR 0003 — HTTPS con CA local y modo HTTP de respaldo
 
-- **Estado:** aceptada (Fase 1, confirmada por el product owner)
+- **Estado:** aceptada (Fase 1, confirmada por el product owner); el respaldo HTTP se puede cerrar con el modo solo HTTPS ([ADR 0016](0016-modo-solo-https.md))
 
 ## Contexto
 

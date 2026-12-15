@@ -37,7 +37,7 @@ Todas las respuestas de error siguen `ApiErrorBody`:
 }
 ```
 
-Códigos (`ErrorCode` en `@karbon/types`): genéricos (`VALIDATION_FAILED`, `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `REFRESH_TOKEN_INVALID`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `RATE_LIMITED`, `INTERNAL_ERROR`), idempotencia (`IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_KEY_REUSED`), pedidos (`ORDER_VERSION_CONFLICT`, `ORDER_NOT_EDITABLE`, `ORDER_EMPTY`, `ORDER_HAS_PAYMENTS`, `ORDER_HAS_UNSENT_ITEMS`, `ITEM_ALREADY_SENT`, `PRODUCT_UNAVAILABLE`, `TABLE_OCCUPIED`, `TABLE_REQUIRED`, `INVALID_STATUS_TRANSITION`, `DISCOUNT_LIMIT_EXCEEDED`), caja (`CASH_SESSION_REQUIRED`, `CASH_SESSION_ALREADY_OPEN`, `PAYMENT_EXCEEDS_BALANCE`, `INSUFFICIENT_TENDERED`), facturación e impresión (`NUMBERING_RANGE_EXHAUSTED`, `FISCAL_PROVIDER_NOT_CONFIGURED`, `PRINTER_UNREACHABLE`, `PRINTER_NOT_SUPPORTED`) y sistema (`SETUP_ALREADY_COMPLETED`, `LICENSE_INVALID` con `402`, `BACKUP_UNAVAILABLE`).
+Códigos (`ErrorCode` en `@karbon/types`): genéricos (`VALIDATION_FAILED`, `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `REFRESH_TOKEN_INVALID`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `RATE_LIMITED`, `INTERNAL_ERROR`), idempotencia (`IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_KEY_REUSED`), pedidos (`ORDER_VERSION_CONFLICT`, `ORDER_NOT_EDITABLE`, `ORDER_EMPTY`, `ORDER_HAS_PAYMENTS`, `ORDER_HAS_UNSENT_ITEMS`, `ITEM_ALREADY_SENT`, `PRODUCT_UNAVAILABLE`, `TABLE_OCCUPIED`, `TABLE_REQUIRED`, `INVALID_STATUS_TRANSITION`, `DISCOUNT_LIMIT_EXCEEDED`), caja (`CASH_SESSION_REQUIRED`, `CASH_SESSION_ALREADY_OPEN`, `PAYMENT_EXCEEDS_BALANCE`, `INSUFFICIENT_TENDERED`), facturación e impresión (`NUMBERING_RANGE_EXHAUSTED`, `FISCAL_PROVIDER_NOT_CONFIGURED`, `PRINTER_UNREACHABLE`, `PRINTER_NOT_SUPPORTED`) y sistema (`SETUP_ALREADY_COMPLETED`, `LICENSE_INVALID` con `402`, `BACKUP_UNAVAILABLE`, `HTTPS_REQUIRED` con `403`: modo solo HTTPS y llamada por HTTP desde otro equipo, ver [ADR 0016](adr/0016-modo-solo-https.md)).
 
 ## Endpoints
 
@@ -49,7 +49,8 @@ Todas las rutas cuelgan de `/api/v1`. "Público" = sin token; "autenticado" = cu
 | --------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `GET /health`                     | público          | Estado del servidor y de la base (`503` + `degraded` si PostgreSQL no responde)                                           |
 | `GET /system/info`                | público          | Nombre, versión, URLs LAN (sin VPN, WSL ni Docker) y dónde abrir la app de meseros (`waiterAppUrls`) y el KDS (`kdsUrls`) |
-| `GET /system/certificate`         | público          | Si hay HTTPS, sus URLs y la huella de la CA local                                                                         |
+| `GET /system/certificate`         | público          | Si hay HTTPS, sus URLs, la huella de la CA local y si está el modo solo HTTPS (`httpsOnly`)                               |
+| `PUT /system/https-only`          | `settings:write` | `{ enabled }`: activa o desactiva el modo solo HTTPS (requiere HTTPS habilitado)                                          |
 | `GET /system/ca.crt`              | público          | Certificado de la CA local para instalar en los celulares                                                                 |
 | `GET /setup/status`               | público          | `{ required, businessMode, restaurantName }`                                                                              |
 | `POST /setup`                     | público, 1 vez   | Asistente: negocio, modo, moneda, administrador y demo; devuelve la sesión                                                |
