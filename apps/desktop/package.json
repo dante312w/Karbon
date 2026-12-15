@@ -36,7 +36,7 @@
     "@vitejs/plugin-react": "^6.1.1",
     "concurrently": "^10.0.5",
     "electron": "44.4.5",
-    "electron-builder": "^26.15.3",
+    "electron-builder": "^26.18.0",
     "lucide-react": "^1.48.0",
     "motion": "^13.4.4",
     "qrcode": "^1.5.4",
