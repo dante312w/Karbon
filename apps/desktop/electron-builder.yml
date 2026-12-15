@@ -32,6 +32,8 @@ asar: true
 npmRebuild: false
 # Reutiliza el binario de Electron instalado (el mismo con el que se prueba) en lugar de
 # descargarlo y extraerlo de nuevo; la extracción falla en Windows con antivirus activo.
+# Desde Electron 44 `npm ci` ya no descarga el binario: los scripts `package` y `release`
+# ejecutan antes `install-electron`, que no hace nada si dist/ ya está.
 electronDist: ../../node_modules/electron/dist
 win:
   target:
