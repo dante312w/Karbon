@@ -21,8 +21,6 @@ describe('Sistema (e2e)', () => {
   const prisma = new FakePrismaService();
 
   beforeAll(async () => {
-    process.env.DATABASE_URL ??= 'postgresql://karbon:karbon@localhost:5432/karbon';
-    process.env.JWT_SECRET ??= 'secreto-de-pruebas-e2e-con-mas-de-32-caracteres';
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
       .useValue(prisma)

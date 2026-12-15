@@ -34,8 +34,6 @@ jobs:
         run: npx turbo run lint typecheck test
       - name: Pruebas e2e del backend
         run: npm run test:e2e --workspace=@karbon/backend
-        env:
-          JWT_SECRET: secreto-de-ci-con-mas-de-treinta-y-dos-caracteres
 
   database:
     name: Migraciones y seed (PostgreSQL 18)
