@@ -47,4 +47,13 @@ export interface CertificateInfoDto {
   httpsEnabled: boolean;
   httpsUrls: string[];
   caFingerprint: string | null;
+  /**
+   * Modo solo HTTPS: los demás equipos de la red solo entran por HTTPS (este equipo sigue
+   * por HTTP en 127.0.0.1). Solo puede estar activo si `httpsEnabled`.
+   */
+  httpsOnly: boolean;
+}
+
+export interface UpdateHttpsOnlyRequest {
+  enabled: boolean;
 }

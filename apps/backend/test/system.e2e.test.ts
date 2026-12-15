@@ -2,10 +2,11 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { ServerInfo } from '@karbon/types';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/bootstrap/configure-app.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { TlsService } from '../src/system/tls/tls.service.js';
 
 /** Sustituto de PrismaService: estas pruebas validan la capa HTTP sin base de datos real. */
 class FakePrismaService {
@@ -77,6 +78,22 @@ describe('Sistema (e2e)', () => {
     const document = response.body as { info: { title: string }; paths: Record<string, unknown> };
     expect(document.info.title).toBe('Karbon POS API');
     expect(Object.keys(document.paths)).toContain('/api/v1/health');
+  });
+
+  it('cambiar el modo solo HTTPS exige sesión', async () => {
+    await request(app.getHttpServer())
+      .put('/api/v1/system/https-only')
+      .send({ enabled: true })
+      .expect(401);
+  });
+
+  it('con el modo solo HTTPS activo, este mismo equipo (la caja) sigue entrando por HTTP', async () => {
+    const httpsOnly = vi.spyOn(app.get(TlsService), 'httpsOnly', 'get').mockReturnValue(true);
+    try {
+      await request(app.getHttpServer()).get('/api/v1/system/info').expect(200);
+    } finally {
+      httpsOnly.mockRestore();
+    }
   });
 
   it('responde 404 a rutas desconocidas', async () => {

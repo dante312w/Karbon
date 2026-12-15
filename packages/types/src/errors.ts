@@ -46,5 +46,7 @@ export const ErrorCode = {
   SETUP_ALREADY_COMPLETED: 'SETUP_ALREADY_COMPLETED',
   LICENSE_INVALID: 'LICENSE_INVALID',
   BACKUP_UNAVAILABLE: 'BACKUP_UNAVAILABLE',
+  /** Modo solo HTTPS: otro equipo de la red llamó por HTTP en claro. */
+  HTTPS_REQUIRED: 'HTTPS_REQUIRED',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

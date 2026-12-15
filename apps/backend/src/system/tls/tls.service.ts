@@ -1,13 +1,15 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { CertificateInfoDto } from '@karbon/types';
 import * as x509 from '@peculiar/x509';
 import { randomBytes, webcrypto } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { badRequest } from '../../common/errors/domain-error.js';
 import { StorageService } from '../../common/storage/storage.service.js';
 import type { EnvironmentVariables } from '../../config/env.validation.js';
 import { lanIPv4Addresses, lanUrls } from '../lan-addresses.js';
+import type { HttpsOnlyPolicy } from './https-only.js';
 import { encodeNameConstraints, NAME_CONSTRAINTS_OID } from './name-constraints.js';
 
 type CryptoKey = webcrypto.CryptoKey;
@@ -21,6 +23,8 @@ const CA_VALID_DAYS = 3650;
 /** iOS rechaza certificados de servidor de más de 825 días; se renuevan antes de vencer. */
 const SERVER_VALID_DAYS = 397;
 const RENEW_BEFORE_DAYS = 30;
+/** Preferencia del modo solo HTTPS: va con los certificados porque depende de este equipo. */
+const HTTPS_ONLY_FILE = 'https-only.json';
 
 export interface TlsCredentials {
   key: string;
@@ -53,12 +57,14 @@ async function importPrivateKey(pem: string): Promise<CryptoKey> {
  * CA local del restaurante y certificado del servidor para HTTPS en la LAN. La CA se crea
  * una vez (DATA_DIR/tls) y se instala en los celulares; el certificado del servidor se
  * vuelve a emitir solo si cambian las IPs del equipo o se acerca su vencimiento.
+ * También guarda el modo solo HTTPS, que el servidor consulta en cada solicitud.
  */
 @Injectable()
-export class TlsService {
+export class TlsService implements OnModuleInit, HttpsOnlyPolicy {
   private readonly logger = new Logger(TlsService.name);
   private readonly directory: string;
   private credentials: Promise<TlsCredentials> | null = null;
+  private httpsOnlySaved = false;
 
   constructor(
     private readonly config: ConfigService<EnvironmentVariables, true>,
@@ -67,8 +73,43 @@ export class TlsService {
     this.directory = storage.path('tls');
   }
 
+  async onModuleInit(): Promise<void> {
+    try {
+      const saved = JSON.parse(await readFile(this.file(HTTPS_ONLY_FILE), 'utf8')) as unknown;
+      this.httpsOnlySaved =
+        typeof saved === 'object' && saved !== null && 'enabled' in saved && saved.enabled === true;
+    } catch {
+      // Sin archivo (instalación nueva) o ilegible: HTTP sigue disponible, como antes.
+      this.httpsOnlySaved = false;
+    }
+  }
+
   get enabled(): boolean {
-    return this.config.get('HTTPS_PORT', { infer: true }) > 0;
+    return this.httpsPort > 0;
+  }
+
+  get httpsPort(): number {
+    return this.config.get('HTTPS_PORT', { infer: true });
+  }
+
+  /** Si HTTPS se deshabilita después, el modo deja de aplicar: nadie queda sin acceso. */
+  get httpsOnly(): boolean {
+    return this.enabled && this.httpsOnlySaved;
+  }
+
+  async setHttpsOnly(enabled: boolean): Promise<CertificateInfoDto> {
+    if (enabled && !this.enabled) {
+      throw badRequest('Activa primero HTTPS en el servidor: sin él nadie más podría conectarse');
+    }
+    await mkdir(this.directory, { recursive: true });
+    await writeFile(this.file(HTTPS_ONLY_FILE), JSON.stringify({ enabled }));
+    this.httpsOnlySaved = enabled;
+    this.logger.log(
+      enabled
+        ? 'Modo solo HTTPS activo: los demás equipos de la red deben entrar por HTTPS'
+        : 'Modo solo HTTPS desactivado: HTTP vuelve a atender a la red local',
+    );
+    return this.info();
   }
 
   ensure(): Promise<TlsCredentials> {
@@ -86,15 +127,18 @@ export class TlsService {
   }
 
   async info(): Promise<CertificateInfoDto> {
-    if (!this.enabled) return { httpsEnabled: false, httpsUrls: [], caFingerprint: null };
+    if (!this.enabled) {
+      return { httpsEnabled: false, httpsUrls: [], caFingerprint: null, httpsOnly: false };
+    }
     const ca = new x509.X509Certificate((await this.caCertificatePem()) ?? '');
     const thumbprint = Buffer.from(await ca.getThumbprint('SHA-256'))
       .toString('hex')
       .toUpperCase();
     return {
       httpsEnabled: true,
-      httpsUrls: lanUrls(this.config.get('HTTPS_PORT', { infer: true }), 'https'),
+      httpsUrls: lanUrls(this.httpsPort, 'https'),
       caFingerprint: thumbprint.match(/.{2}/g)?.join(':') ?? thumbprint,
+      httpsOnly: this.httpsOnly,
     };
   }
 
