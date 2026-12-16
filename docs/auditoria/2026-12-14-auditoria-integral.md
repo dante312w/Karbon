@@ -232,18 +232,18 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 
 ## 6. Decisiones de diseño (ADR)
 
-| ADR                                  | Riesgo que asume                                                                         | ¿Mantener?                                                         |
-| ------------------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| 0002 Instalador único                | El PC de caja es punto único de falla (H-11)                                             | Sí; agregar reinicio automático y respaldo externo.                |
-| 0003 CA local + HTTP de respaldo     | Credenciales en claro por HTTP (H-05)                                                    | Sí, pero con modo "solo HTTPS" una vez instalada la CA.            |
-| 0005 Dinero en unidades menores      | Ninguno relevante; bien aplicado                                                         | Sí.                                                                |
-| 0006 UUID v7 y multisucursal         | `branch_id` sin uso aún; mínimo                                                          | Sí.                                                                |
-| 0007 Comandas y cuenta dividida      | Cubierto por pruebas                                                                     | Sí.                                                                |
-| 0010 Licencias Ed25519 sin conexión  | Reloj del PC manipulable para extender la licencia (no hay referencia de tiempo externa) | Sí; registrar la última fecha vista y rechazar retrocesos grandes. |
-| 0011 Servidor embebido supervisado   | `watchParent` apaga la LAN si muere Electron                                             | Sí, con el vigilante de la ADR 0018.                               |
-| 0012–0015                            | Sin riesgos de integridad encontrados                                                    | Sí.                                                                |
-| Una caja global (DATABASE.md)        | H-09                                                                                     | Sí para un local; revisar para multi-caja.                         |
-| Stock negativo permitido (implícito) | Costos y alertas engañosos                                                               | Documentar y hacer configurable.                                   |
+| ADR                                  | Riesgo que asume                                                                         | ¿Mantener?                                                                                                                                     |
+| ------------------------------------ | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0002 Instalador único                | El PC de caja es punto único de falla (H-11)                                             | Sí; agregar reinicio automático y respaldo externo.                                                                                            |
+| 0003 CA local + HTTP de respaldo     | Credenciales en claro por HTTP (H-05)                                                    | Sí, pero con modo "solo HTTPS" una vez instalada la CA.                                                                                        |
+| 0005 Dinero en unidades menores      | Ninguno relevante; bien aplicado                                                         | Sí.                                                                                                                                            |
+| 0006 UUID v7 y multisucursal         | `branch_id` sin uso aún; mínimo                                                          | Sí.                                                                                                                                            |
+| 0007 Comandas y cuenta dividida      | Cubierto por pruebas                                                                     | Sí.                                                                                                                                            |
+| 0010 Licencias Ed25519 sin conexión  | Reloj del PC manipulable para extender la licencia (no hay referencia de tiempo externa) | Sí; corregido: la licencia usa la fecha más reciente vista y avisa si el reloj se atrasa ([ADR 0023](../adr/0023-licencia-reloj-atrasado.md)). |
+| 0011 Servidor embebido supervisado   | `watchParent` apaga la LAN si muere Electron                                             | Sí, con el vigilante de la ADR 0018.                                                                                                           |
+| 0012–0015                            | Sin riesgos de integridad encontrados                                                    | Sí.                                                                                                                                            |
+| Una caja global (DATABASE.md)        | H-09                                                                                     | Sí para un local; revisar para multi-caja.                                                                                                     |
+| Stock negativo permitido (implícito) | Costos y alertas engañosos                                                               | Documentar y hacer configurable.                                                                                                               |
 
 ---
 
@@ -308,7 +308,7 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 | 15  | Impresora apagada                          | Efecto secundario que no revierte la operación                   | Inspección (no probado)               |
 | 16  | Restaurar con meseros conectados           | Permitido, sin protección                                        | Inspección                            |
 | 17  | Unir mesas, cobrar parte, separar          | Sí                                                               | `table-merge.int.test.ts`             |
-| 18  | Licencia vencida / reloj                   | Depende del reloj local                                          | Inspección                            |
+| 18  | Licencia vencida / reloj                   | Atrasar el reloj no alarga la licencia (ADR 0023)                | Integración (`license-clock`)         |
 
 ---
 
