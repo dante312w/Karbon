@@ -19,8 +19,9 @@ Guía para instalar Karbon en el negocio y operarlo en el día a día. Está pen
    - Moneda.
    - Usuario y clave del **administrador**. Guárdalos: no hay claves por defecto.
    - Opcional: cargar datos de demostración para practicar.
-3. Karbon queda en la **bandeja del sistema** (junto al reloj). Cerrar la ventana **no apaga** el servidor: los celulares siguen trabajando. Para apagar del todo: clic derecho en el ícono → **Salir**.
+3. Karbon queda en la **bandeja del sistema** (junto al reloj). Cerrar la ventana **no apaga** el servidor: los celulares siguen trabajando. Para apagar del todo: clic derecho en el ícono → **Salir** (pide confirmación).
 4. Recomendado: activa **Iniciar con Windows** (menú de la bandeja o Configuración → Sistema) para que el servidor arranque solo al encender el PC.
+5. **Reabrir Karbon si se cierra o falla** viene activado: si Karbon se cierra sin querer o falla, Windows lo vuelve a abrir en menos de un minuto, sin mostrar la ventana. Si eliges **Salir** en la bandeja, no se reabre hasta que lo abras tú. Funciona con la sesión de Windows iniciada: en el PC de caja conviene que Windows inicie sesión solo al encender.
 
 ## 3. Configurar el negocio
 
@@ -138,11 +139,11 @@ Karbon incluye **30 días de prueba**. Para activar la licencia: **Configuració
 
 ## 10. Problemas frecuentes
 
-| Síntoma                                               | Qué hacer                                                                                                                         |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| El celular muestra "Sin conexión"                     | Verifica que esté en la WiFi del negocio y que Karbon esté abierto en el PC (ícono en la bandeja)                                 |
-| Cambió la IP del PC y los celulares no conectan       | Reserva la IP en el router; mientras tanto, vuelve a escanear el QR de Configuración → Celulares                                  |
-| La tablet del KDS no suena                            | Toca **Activar sonido** en el tablero (los navegadores bloquean el sonido hasta que se toca la pantalla)                          |
-| El iPhone no suena con los avisos                     | Toca la pantalla una vez con la app abierta y revisa que el interruptor de silencio del iPhone no esté activado                   |
-| La impresora de red no imprime                        | Configuración → Impresoras → **Imprimir prueba**; revisa la IP y que la impresora esté en la misma red                            |
-| El ícono de la bandeja dice "Servidor: con problemas" | Cierra Karbon desde la bandeja (**Salir**) y ábrelo de nuevo; si persiste, envía a soporte la carpeta `%APPDATA%\Karbon POS\logs` |
+| Síntoma                                               | Qué hacer                                                                                                                                                                                                 |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| El celular muestra "Sin conexión"                     | Verifica que esté en la WiFi del negocio y que Karbon esté abierto en el PC (ícono en la bandeja)                                                                                                         |
+| Cambió la IP del PC y los celulares no conectan       | Reserva la IP en el router; mientras tanto, vuelve a escanear el QR de Configuración → Celulares                                                                                                          |
+| La tablet del KDS no suena                            | Toca **Activar sonido** en el tablero (los navegadores bloquean el sonido hasta que se toca la pantalla)                                                                                                  |
+| El iPhone no suena con los avisos                     | Toca la pantalla una vez con la app abierta y revisa que el interruptor de silencio del iPhone no esté activado                                                                                           |
+| La impresora de red no imprime                        | Configuración → Impresoras → **Imprimir prueba**; revisa la IP y que la impresora esté en la misma red                                                                                                    |
+| El ícono de la bandeja dice "Servidor: con problemas" | Karbon intenta recuperarlo solo cada minuto. Si en unos minutos sigue igual, ciérralo desde la bandeja (**Salir**) y ábrelo de nuevo; si persiste, envía a soporte la carpeta `%APPDATA%\Karbon POS\logs` |

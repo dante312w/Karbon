@@ -11,6 +11,7 @@ export const IpcChannel = {
   SAVE_PDF: 'print:save-pdf',
   SET_AUTO_START: 'app:set-auto-start',
   CHOOSE_FOLDER: 'app:choose-folder',
+  SET_REOPEN_IF_CLOSED: 'app:set-reopen-if-closed',
 } as const;
 
 export interface DesktopAppInfo {
@@ -20,6 +21,8 @@ export interface DesktopAppInfo {
   serverUrl: string;
   /** ¿Arranca con Windows? */
   autoStart: boolean;
+  /** ¿Windows reabre Karbon si se cierra o falla? `null` si no aplica (desarrollo, otro SO). */
+  reopenIfClosed: boolean | null;
 }
 
 export interface SystemPrinter {
@@ -59,6 +62,7 @@ export interface DesktopBridge {
   /** Devuelve la ruta guardada o `null` si el usuario canceló. */
   savePdf: (request: SavePdfRequest) => Promise<string | null>;
   setAutoStart: (enabled: boolean) => Promise<boolean>;
+  setReopenIfClosed: (enabled: boolean) => Promise<boolean>;
   /** Diálogo para elegir una carpeta (copia externa de respaldos); `null` si se cancela. */
   chooseFolder: (title: string) => Promise<string | null>;
 }

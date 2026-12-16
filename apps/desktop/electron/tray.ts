@@ -9,14 +9,20 @@ const STATE_LABEL: Record<ServerStatus['state'], string> = {
 
 /**
  * Ícono en la bandeja: el servidor sigue atendiendo celulares y tablets aunque se cierre la
- * ventana de la caja. Solo "Salir" apaga el servidor.
+ * ventana de la caja. Solo "Salir" apaga el servidor (y el vigilante respeta esa decisión).
  */
 export class KarbonTray {
   private readonly tray: Tray;
 
   constructor(
     iconPath: string,
-    private readonly actions: { open: () => void; quit: () => void },
+    private readonly actions: {
+      open: () => void;
+      quit: () => void;
+      /** `null` si no aplica (desarrollo o fuera de Windows). */
+      reopenIfClosed: () => boolean | null;
+      setReopenIfClosed: (enabled: boolean) => void;
+    },
   ) {
     this.tray = new Tray(nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 }));
     this.tray.setToolTip('Karbon POS');
@@ -25,6 +31,7 @@ export class KarbonTray {
 
   update(status: ServerStatus): void {
     const address = status.waiterAppUrls[0];
+    const reopen = this.actions.reopenIfClosed();
     this.tray.setToolTip(`Karbon POS · ${STATE_LABEL[status.state]}`);
     this.tray.setContextMenu(
       Menu.buildFromTemplate([
@@ -49,6 +56,18 @@ export class KarbonTray {
             app.setLoginItemSettings({ openAtLogin: item.checked, args: ['--hidden'] });
           },
         },
+        ...(reopen === null
+          ? []
+          : [
+              {
+                label: 'Reabrir Karbon si se cierra',
+                type: 'checkbox' as const,
+                checked: reopen,
+                click: (item: Electron.MenuItem) => {
+                  this.actions.setReopenIfClosed(item.checked);
+                },
+              },
+            ]),
         { type: 'separator' },
         { label: 'Salir (apaga el servidor)', click: this.actions.quit },
       ]),
