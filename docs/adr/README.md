@@ -21,4 +21,5 @@ Cada decisión con más de una opción razonable se documenta aquí: contexto, o
 | [0015](0015-notas-de-un-toque-muchos-a-muchos.md) | Notas de un toque muchas a muchas con categorías; excepciones por producto          | Aceptada                          |
 | [0016](0016-modo-solo-https.md)                   | Modo "solo HTTPS": la red local deja de usar HTTP en claro                          | Aceptada                          |
 | [0017](0017-respaldos-externos-cifrados.md)       | Respaldos: copia externa cifrada, retención por tipo, restauración en mantenimiento | Aceptada                          |
+| [0018](0018-reapertura-automatica.md)             | Reapertura automática de Karbon y vigilancia de la salud del servidor               | Aceptada                          |
 | [0019](0019-documento-unico-por-pedido.md)        | Un solo documento vigente por pedido, garantizado por la base de datos              | Aceptada                          |

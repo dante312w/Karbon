@@ -208,9 +208,10 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 - **Solución:** copia a USB/carpeta externa configurable, cifrado con clave de la instalación, retención por tipo, restauración en modo mantenimiento (desconectar sockets, rechazar escrituras) y prueba mensual de restauración.
 - **Corrección:** las cinco partes. La clave de cifrado la elige el administrador (decisión del equipo) para poder abrir las copias en un equipo nuevo. Ver [ADR 0017](../adr/0017-respaldos-externos-cifrados.md).
 
-### KRB-13 · Servidor ligado a la app de escritorio (H-11) — MEDIO — Pendiente
+### KRB-13 · Servidor ligado a la app de escritorio (H-11) — MEDIO — Corregido (rama `feature/reinicio-automatico`)
 
 - **Solución:** reabrir automáticamente la app al morir (tarea programada o servicio de Windows) o separar el backend como servicio; mientras tanto, documentar que la app debe quedar en la bandeja y activar "Iniciar con Windows".
+- **Corrección:** tarea programada "vigilante" por usuario que reabre Karbon en menos de un minuto y respeta "Salir"; además, el backend ya no se rinde tras 5 caídas, se vigila `/health` (PostgreSQL caído o backend colgado) y un arranque fallido se reintenta. El servicio de Windows queda como mejora futura. Ver [ADR 0018](../adr/0018-reapertura-automatica.md).
 
 ### KRB-14 · Stock negativo sin política documentada (H-08) — MEDIO — Pendiente
 
@@ -240,7 +241,7 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 | 0006 UUID v7 y multisucursal         | `branch_id` sin uso aún; mínimo                                                          | Sí.                                                                |
 | 0007 Comandas y cuenta dividida      | Cubierto por pruebas                                                                     | Sí.                                                                |
 | 0010 Licencias Ed25519 sin conexión  | Reloj del PC manipulable para extender la licencia (no hay referencia de tiempo externa) | Sí; registrar la última fecha vista y rechazar retrocesos grandes. |
-| 0011 Servidor embebido supervisado   | `watchParent` apaga la LAN si muere Electron                                             | Revisar (KRB-13).                                                  |
+| 0011 Servidor embebido supervisado   | `watchParent` apaga la LAN si muere Electron                                             | Sí, con el vigilante de la ADR 0018.                               |
 | 0012–0015                            | Sin riesgos de integridad encontrados                                                    | Sí.                                                                |
 | Una caja global (DATABASE.md)        | H-09                                                                                     | Sí para un local; revisar para multi-caja.                         |
 | Stock negativo permitido (implícito) | Costos y alertas engañosos                                                               | Documentar y hacer configurable.                                   |
@@ -263,7 +264,7 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 | KRB-12 | Respaldos                          | H       | ALTO      | Media                                   | P2        | Corregido          |
 | KRB-06 | Idempotencia                       | A       | MEDIO     | Baja                                    | P2        | Corregido en parte |
 | KRB-11 | Tokens en localStorage, sin CSP    | B       | MEDIO     | Baja                                    | P3        | Pendiente          |
-| KRB-13 | Servidor atado a Electron          | H       | MEDIO     | Media                                   | P2        | Pendiente          |
+| KRB-13 | Servidor atado a Electron          | H       | MEDIO     | Media                                   | P2        | Corregido          |
 | KRB-14 | Stock negativo                     | E       | MEDIO     | Alta                                    | P3        | Pendiente          |
 | KRB-15 | Una caja global                    | C       | BAJO      | Baja                                    | P4        | Diseño             |
 | KRB-16 | `CURRENT_DATE` en rangos           | F       | BAJO      | Baja                                    | P4        | Pendiente          |

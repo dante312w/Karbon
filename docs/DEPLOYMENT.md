@@ -131,7 +131,7 @@ flowchart TB
 
 - **Datos** en `%APPDATA%\Karbon POS\`: `pgdata/` (base de datos), `data/` (imágenes, `tls/`, `backups/`), `logs/` (`server.log`, `postgres.log`) y `server.json` (puertos y secretos generados al azar, solo lectura para el usuario). Desinstalar o actualizar no los borra.
 - **Puertos**: PostgreSQL escucha solo en `127.0.0.1` (54329 o el siguiente libre); el backend en 3000 (HTTP) y 3443 (HTTPS), o los siguientes libres.
-- **Supervisión**: si el backend se cae se reinicia solo (hasta 5 veces por minuto); si Electron muere, el backend se apaga en ~1 s (vigila el PID del padre). "Salir" en la bandeja detiene backend y PostgreSQL de forma ordenada.
+- **Supervisión**: si el backend se cae se reinicia solo (tras 5 caídas en un minuto, reintenta cada minuto, sin rendirse); cada 15 s se consulta `/api/v1/health` y, al minuto de fallos, se levanta PostgreSQL o se reinicia el backend colgado. Si Electron muere, el backend se apaga en ~3 s (vigila el PID del padre) y la tarea **vigilante** de Windows (`Karbon POS vigilante - <usuario>`) vuelve a abrir Karbon en menos de un minuto. "Salir" en la bandeja detiene backend y PostgreSQL de forma ordenada y el vigilante lo respeta. Detalles en la [ADR 0018](adr/0018-reapertura-automatica.md).
 - **Inicio con Windows**: opción en la bandeja y en Configuración → Sistema; arranca oculto (`--hidden`) para que el servidor esté listo antes de abrir la caja.
 
 ### Primer arranque
