@@ -27,6 +27,7 @@ import {
   writePreferences,
 } from './desktop-preferences';
 import { listPrinters, printHtml, savePdf } from './printing';
+import { rendererCsp } from './renderer-csp';
 import { ServerSupervisor } from './server/supervisor';
 import { installWatchdog, removeWatchdog, WATCHDOG_ARG } from './server/watchdog-task';
 import { KarbonTray } from './tray';
@@ -87,7 +88,11 @@ function serveRendererBuild(): void {
     if (pathFromRoot.startsWith('..') || isAbsolute(pathFromRoot)) {
       return new Response('Not found', { status: 404 });
     }
-    return net.fetch(pathToFileURL(filePath).toString());
+    return net.fetch(pathToFileURL(filePath).toString()).then((response) => {
+      const headers = new Headers(response.headers);
+      headers.set('Content-Security-Policy', rendererCsp(serverUrl));
+      return new Response(response.body, { status: response.status, headers });
+    });
   });
 }
 
