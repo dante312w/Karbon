@@ -220,13 +220,21 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 
 - Funciona para un local con un cajón. Con dos cajeros el arqueo no separa responsabilidades. Recomendado antes de multi-caja: caja por terminal con índice único por terminal.
 
-### KRB-16 · Vigencia del rango con `CURRENT_DATE` de Postgres — BAJO — Pendiente
+### KRB-16 · Vigencia del rango con `CURRENT_DATE` de Postgres — BAJO — Corregido (rama `fix/zona-horaria-postgres`)
 
 - `catalog-config.service.ts:164-165`. Si el Postgres embebido no está en `America/Bogota`, el rango vence o empieza a las 7:00 p. m. del día anterior. Usar la fecha del negocio calculada con la zona de la configuración.
+- **Corrección:** `takeNextNumber` recibe la fecha del negocio (`businessDate` con la zona de la configuración). Ver [ADR 0020](../adr/0020-base-de-datos-en-utc.md).
 
 ### KRB-17 · Puerto de desarrollo en rango reservado por Windows — INFORMATIVO
 
 - `docker-compose.yml` expone `55432`, dentro de un rango excluido por Hyper-V en este PC. Elegir un puerto fuera de los rangos de `netsh interface ipv4 show excludedportrange protocol=tcp` (por ejemplo `25432`).
+
+### KRB-18 · Fechas corridas 5 horas con PostgreSQL fuera de UTC — ALTO — Corregido (rama `fix/zona-horaria-postgres`)
+
+- **Encontrado** el 15-12-2026, después de esta auditoría, al correr las pruebas de integración contra un PostgreSQL creado con `initdb` en un PC en Colombia.
+- **Descripción:** el adaptador `@prisma/adapter-pg` envía las fechas sin zona horaria y PostgreSQL las interpreta en la zona de la sesión. El PostgreSQL embebido del instalador toma la zona de Windows (`America/Bogota`), así que cada fecha escrita por la app quedaba 5 horas adelantada. CI y Docker no lo mostraban porque corren en UTC.
+- **Consecuencia:** en el PC de caja, los reportes del día contaban como de mañana las ventas desde las 7:00 p. m. y las horas de pedidos, caja y auditoría se veían corridas.
+- **Corrección:** sesión `TimeZone=UTC` en toda conexión de la app, PostgreSQL embebido con `timezone=UTC` y pruebas de integración con la base en `America/Bogota`. Ver [ADR 0020](../adr/0020-base-de-datos-en-utc.md).
 
 ---
 
@@ -266,8 +274,9 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 | KRB-13 | Servidor atado a Electron          | H       | MEDIO     | Media                                   | P2        | Corregido          |
 | KRB-14 | Stock negativo                     | E       | MEDIO     | Alta                                    | P3        | Pendiente          |
 | KRB-15 | Una caja global                    | C       | BAJO      | Baja                                    | P4        | Diseño             |
-| KRB-16 | `CURRENT_DATE` en rangos           | F       | BAJO      | Baja                                    | P4        | Pendiente          |
+| KRB-16 | `CURRENT_DATE` en rangos           | F       | BAJO      | Baja                                    | P4        | Corregido          |
 | KRB-17 | Puerto 55432 reservado             | J       | INFO      | —                                       | P4        | Pendiente          |
+| KRB-18 | Fechas corridas fuera de UTC       | G       | ALTO      | Alta (todo PC de caja en Colombia)      | P1        | Corregido          |
 
 ---
 
