@@ -96,6 +96,17 @@ describe('Sistema (e2e)', () => {
     }
   });
 
+  it('los respaldos externos y la prueba de restauración exigen sesión', async () => {
+    const server = app.getHttpServer();
+    await request(server).get('/api/v1/backups/status').expect(401);
+    await request(server).put('/api/v1/backups/external').send({}).expect(401);
+    await request(server).post('/api/v1/backups/verify').expect(401);
+    await request(server)
+      .post('/api/v1/backups/external/karbon-20261216-030000-programado.dump.kbk/restore')
+      .send({ password: 'cualquiera' })
+      .expect(401);
+  });
+
   it('responde 404 a rutas desconocidas', async () => {
     await request(app.getHttpServer()).get('/api/v1/no-existe').expect(404);
   });

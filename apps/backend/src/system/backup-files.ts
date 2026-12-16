@@ -56,3 +56,45 @@ export function pgEnvironment(databaseUrl: string): Record<string, string> {
     PGDATABASE: url.pathname.replace(/^\//, ''),
   };
 }
+
+/**
+ * Retención por motivo (KRB-12): un día con muchos cierres de caja ya no borra los nocturnos.
+ * Además de los últimos nocturnos se guarda el primero de cada mes, para volver atrás meses.
+ */
+export const RETENTION: Readonly<Record<Reason, number>> = {
+  SCHEDULED: 14,
+  CASH_CLOSE: 31,
+  MANUAL: 10,
+  PRE_RESTORE: 5,
+};
+export const MONTHLY_KEPT = 12;
+
+export interface RetainedBackup {
+  fileName: string;
+  reason: Reason;
+  createdAt: Date;
+}
+
+/** Nombres que sobran según la retención (en cualquier orden de entrada). */
+export function backupsToPrune(backups: readonly RetainedBackup[]): string[] {
+  const newestFirst = [...backups].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  const keep = new Set<string>();
+  for (const reason of Object.keys(RETENTION) as Reason[]) {
+    newestFirst
+      .filter((backup) => backup.reason === reason)
+      .slice(0, RETENTION[reason])
+      .forEach((backup) => keep.add(backup.fileName));
+  }
+  const firstOfMonth = new Map<string, RetainedBackup>();
+  for (const backup of newestFirst) {
+    if (backup.reason !== 'SCHEDULED') continue;
+    const month = backup.createdAt.toISOString().slice(0, 7);
+    firstOfMonth.set(month, backup); // de más nuevo a más viejo: queda el primero del mes
+  }
+  [...firstOfMonth.keys()]
+    .sort()
+    .reverse()
+    .slice(0, MONTHLY_KEPT)
+    .forEach((month) => keep.add(firstOfMonth.get(month)?.fileName ?? ''));
+  return newestFirst.filter((backup) => !keep.has(backup.fileName)).map((b) => b.fileName);
+}

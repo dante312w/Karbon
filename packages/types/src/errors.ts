@@ -46,6 +46,10 @@ export const ErrorCode = {
   SETUP_ALREADY_COMPLETED: 'SETUP_ALREADY_COMPLETED',
   LICENSE_INVALID: 'LICENSE_INVALID',
   BACKUP_UNAVAILABLE: 'BACKUP_UNAVAILABLE',
+  /** La clave de respaldos no abre la copia externa (o el archivo está dañado). */
+  BACKUP_PASSWORD_INVALID: 'BACKUP_PASSWORD_INVALID',
+  /** Se está restaurando un respaldo: el servidor no acepta cambios por unos segundos. */
+  MAINTENANCE_IN_PROGRESS: 'MAINTENANCE_IN_PROGRESS',
   /** Modo solo HTTPS: otro equipo de la red llamó por HTTP en claro. */
   HTTPS_REQUIRED: 'HTTPS_REQUIRED',
 } as const;
