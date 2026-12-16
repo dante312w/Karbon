@@ -97,6 +97,7 @@ import type {
   UpdateCategoryRequest,
   UpdateCustomerRequest,
   UpdateFloorElementRequest,
+  UpdateHttpsOnlyRequest,
   UpdateIngredientRequest,
   UpdateNoteOptionRequest,
   UpdateOrderItemRequest,
@@ -128,6 +129,8 @@ export function createApi(http: HttpClient) {
       completeSetup: (body: CompleteSetupRequest) =>
         http.post<LoginResponse>('/setup', body, PUBLIC),
       certificate: () => http.get<CertificateInfoDto>('/system/certificate', PUBLIC),
+      setHttpsOnly: (body: UpdateHttpsOnlyRequest) =>
+        http.put<CertificateInfoDto>('/system/https-only', body),
       license: () => http.get<LicenseStatusDto>('/license'),
       activateLicense: (body: ActivateLicenseRequest) =>
         http.post<LicenseStatusDto>('/license', body),

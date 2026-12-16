@@ -61,6 +61,8 @@ En el PC abre **Configuración → Celulares**. Con cada celular (conectado a la
 4. Cada mesero entra tocando su nombre y escribiendo su **PIN**.
 5. En iPhone, **toca la pantalla una vez** al empezar el turno: iOS no deja sonar avisos hasta el primer toque. Desde ahí suenan los "listo para recoger" y los llamados (el iPhone no vibra desde una página web; Android sí).
 
+Cuando **todos** los celulares y tablets tengan el certificado instalado, activa **Solo conexiones seguras (HTTPS)** en la misma pantalla. Así nadie conectado a la WiFi del local puede leer los pedidos ni las sesiones. Esta caja sigue funcionando igual, y un celular nuevo puede descargar el certificado con el mismo QR; mientras no lo instale, no podrá entrar. Si un celular deja de conectarse, revisa que abra la dirección `https://` y no una guardada con `http://`.
+
 Sin el certificado la app funciona igual en modo básico (HTTP); solo que si se corta la WiFi hay que esperar a que vuelva para recargarla.
 
 Al bloquear el celular o cambiar de app, iOS pausa Karbon. Al volver, la app se reconecta sola y recarga mesas, pedidos y llamados en un instante; si la WiFi cambió, lo hace apenas vuelve la red. Los pedidos tomados sin conexión quedan en cola y se envían solos.

@@ -91,7 +91,7 @@ function watchParent(app: NestExpressApplication, logger: Logger): void {
 /**
  * El servidor HTTPS reenvía solicitudes y upgrades de WebSocket al servidor HTTP de Nest:
  * la misma app (API, Socket.io, PWA) atiende en ambos puertos. HTTP queda como respaldo para
- * celulares que aún no instalan la CA.
+ * celulares que aún no instalan la CA, salvo con el modo solo HTTPS (ver system/tls/https-only).
  */
 async function listenHttps(app: NestExpressApplication, host: string, port: number): Promise<void> {
   const credentials = await app.get(TlsService).ensure();

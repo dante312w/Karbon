@@ -19,3 +19,4 @@ Cada decisión con más de una opción razonable se documenta aquí: contexto, o
 | [0013](0013-llamados-internos-persistidos.md)     | Llamados internos (mesero ↔ caja/cocina) guardados en la base               | Aceptada (destinatario: ver 0014) |
 | [0014](0014-llamado-a-un-mesero-elegido.md)       | Llamado a un mesero elegido, con "vista" y escalamiento                     | Aceptada                          |
 | [0015](0015-notas-de-un-toque-muchos-a-muchos.md) | Notas de un toque muchas a muchas con categorías; excepciones por producto  | Aceptada                          |
+| [0016](0016-modo-solo-https.md)                   | Modo "solo HTTPS": la red local deja de usar HTTP en claro                  | Aceptada                          |
