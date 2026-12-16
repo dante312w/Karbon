@@ -101,7 +101,7 @@ sequenceDiagram
 
 **F. Facturación y cumplimiento.** Consecutivo con `UPDATE … FOR UPDATE` dentro de la transacción: si falla, se revierte y no deja huecos; rango agotado o vencido → `NUMBERING_RANGE_EXHAUSTED`. Índice único `(prefix, number)`. **Doble emisión simultánea** generaba dos documentos (corregido). La vigencia usa `CURRENT_DATE` de la sesión de Postgres (`catalog-config.service.ts:164-165`), no la zona del negocio. Proveedor electrónico: solo `LocalFiscalProvider`; `ELECTRONIC_INVOICE` no tiene proveedor. Ver §5, F-DIAN.
 
-**G. Base de datos.** `CHECK` de montos no negativos y pagos positivos, claves foráneas, índices parciales (caja abierta única), `deleted_at` y `branch_id` en las tablas principales, migraciones nuevas con `down.sql` probadas por `migrations-reversible.int.test.ts`. `contracts.check.ts` compara enums. Limpieza nocturna de claves de idempotencia (>2 días) y refresh tokens vencidos (>7 días). Falta índice único `invoices(order_id, document_type)` para documentos no anulados (mitigado por código en esta rama).
+**G. Base de datos.** `CHECK` de montos no negativos y pagos positivos, claves foráneas, índices parciales (caja abierta única), `deleted_at` y `branch_id` en las tablas principales, migraciones nuevas con `down.sql` probadas por `migrations-reversible.int.test.ts`. `contracts.check.ts` compara enums. Limpieza nocturna de claves de idempotencia (>2 días) y refresh tokens vencidos (>7 días). Falta índice único `invoices(order_id, document_type)` para documentos no anulados (mitigado por código en esta rama; agregado después en la rama `feature/documento-unico-por-pedido`, ADR 0019).
 
 **H. Escritorio y operación.** `contextIsolation`, `sandbox`, `nodeIntegration: false`, `webSecurity`, protocolo `app://karbon` con protección contra path traversal (`main.ts:53-63`), apertura de enlaces externos controlada, instancia única, inicio con Windows opcional. Secretos generados por instalación con `randomBytes` y archivo `0600` (`config.ts:70-73`). Backend reiniciado automáticamente hasta 5 veces por minuto. Pendiente: firma de código, actualización automática, H-10, H-11.
 
@@ -150,6 +150,7 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 - **Evidencia:** prueba automática (dos `POST /orders/:id/invoices` en paralelo → dos documentos, dos consecutivos).
 - **Riesgo:** legal (consecutivos consumidos, dos documentos para una venta), contable.
 - **Solución:** `FOR UPDATE` del pedido y nueva verificación dentro de la transacción. Recomendado además: índice único parcial `invoices(order_id, document_type) WHERE status <> 'VOIDED'` (requiere migración).
+- **Índice agregado** (rama `feature/documento-unico-por-pedido`): migración `20261216120000_invoice_single_active_document`, que anula con auditoría los duplicados que ya existan. Ver [ADR 0019](../adr/0019-documento-unico-por-pedido.md).
 
 ### KRB-03 · Fuerza bruta del PIN (H-06) — ALTO — Corregido
 

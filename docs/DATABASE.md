@@ -4,17 +4,17 @@ PostgreSQL 18 con Prisma 7. Fuente de verdad del esquema: [`apps/backend/prisma/
 
 ## Convenciones
 
-| Tema            | Convención                                                                                                                              |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Nombres         | Tablas y columnas en `snake_case` (plural para tablas); modelos Prisma en `PascalCase` con `@@map`/`@map`                               |
-| Identificadores | UUID v7 generados por la aplicación (ordenables por tiempo; permiten crear IDs offline). Consecutivos legibles aparte (`orders.number`) |
-| Dinero          | `DECIMAL(14,2)`. La API lo expone como entero en unidades menores ([ADR 0005](adr/0005-dinero-en-unidades-menores.md))                  |
-| Cantidades      | `DECIMAL(14,3)` en la unidad de medida del insumo; costos unitarios `DECIMAL(14,4)`; tarifas `DECIMAL(5,2)` (8.00 = 8 %)                |
-| Fechas          | `TIMESTAMPTZ(3)` en UTC; `DATE` para cumpleaños y vigencias                                                                             |
-| Auditoría       | `created_at` y `updated_at` en todas las tablas mutables; `deleted_at` (borrado lógico) en datos maestros                               |
-| Snapshots       | Las líneas de pedido congelan nombre, precio y tarifa del producto al vender                                                            |
-| Invariantes     | `CHECK` constraints en SQL dentro de la migración (Prisma no los modela) y un índice parcial único para la caja abierta                 |
-| Enums           | Tipos `ENUM` nativos de PostgreSQL, idénticos a `@karbon/types` (verificado en compilación)                                             |
+| Tema            | Convención                                                                                                                                                                |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Nombres         | Tablas y columnas en `snake_case` (plural para tablas); modelos Prisma en `PascalCase` con `@@map`/`@map`                                                                 |
+| Identificadores | UUID v7 generados por la aplicación (ordenables por tiempo; permiten crear IDs offline). Consecutivos legibles aparte (`orders.number`)                                   |
+| Dinero          | `DECIMAL(14,2)`. La API lo expone como entero en unidades menores ([ADR 0005](adr/0005-dinero-en-unidades-menores.md))                                                    |
+| Cantidades      | `DECIMAL(14,3)` en la unidad de medida del insumo; costos unitarios `DECIMAL(14,4)`; tarifas `DECIMAL(5,2)` (8.00 = 8 %)                                                  |
+| Fechas          | `TIMESTAMPTZ(3)` en UTC; `DATE` para cumpleaños y vigencias                                                                                                               |
+| Auditoría       | `created_at` y `updated_at` en todas las tablas mutables; `deleted_at` (borrado lógico) en datos maestros                                                                 |
+| Snapshots       | Las líneas de pedido congelan nombre, precio y tarifa del producto al vender                                                                                              |
+| Invariantes     | `CHECK` constraints en SQL dentro de la migración (Prisma no los modela) e índices parciales únicos: una caja abierta y un documento vigente por pedido y tipo (ADR 0019) |
+| Enums           | Tipos `ENUM` nativos de PostgreSQL, idénticos a `@karbon/types` (verificado en compilación)                                                                               |
 
 ## Diagramas entidad-relación
 
@@ -276,7 +276,7 @@ erDiagram
 |               | `cash_movements`         | Ingresos y retiros de efectivo no asociados a ventas                                                                                   |
 |               | `expenses`               | Gastos del negocio (desde caja o no)                                                                                                   |
 | Facturación   | `numbering_ranges`       | Rangos de numeración / resoluciones                                                                                                    |
-|               | `invoices`               | Documentos emitidos, agnósticos del proveedor fiscal                                                                                   |
+|               | `invoices`               | Documentos emitidos, agnósticos del proveedor fiscal; uno vigente por pedido y tipo                                                    |
 | Sistema       | `idempotency_keys`       | Respuestas guardadas por `Idempotency-Key` (cola offline); se limpian a los 2 días                                                     |
 |               | `_prisma_migrations`     | Migraciones aplicadas (Prisma o el migrador del instalador, mismo formato)                                                             |
 
@@ -321,6 +321,10 @@ Los roles de sistema se crean con el seed, que solo corre en instalaciones nueva
 Prisma no revierte migraciones. Las que cambian datos traen un `down.sql` en su carpeta (desde `20261003120000_note_options_many_to_many`), que el migrador ignora. Para revertir, con un respaldo hecho y la app detenida, se aplican de la más nueva a la más vieja; cada `down.sql` también borra su fila de `_prisma_migrations`, así la siguiente actualización la vuelve a aplicar:
 
 ```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f apps/backend/prisma/migrations/20261216120000_invoice_single_active_document/down.sql
+```
+
+```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f apps/backend/prisma/migrations/20261003121000_staff_call_recipient_seen_escalation/down.sql
 ```
 
@@ -328,7 +332,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f apps/backend/prisma/migrations/202
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f apps/backend/prisma/migrations/20261003120000_note_options_many_to_many/down.sql
 ```
 
-Lo que el modelo anterior no puede representar se indica al inicio de cada `down.sql` (p. ej. las notas propias de productos). `test/migrations-reversible.int.test.ts` prueba la conversión de datos y la reversión de punta a punta.
+Lo que el modelo anterior no puede representar se indica al inicio de cada `down.sql` (p. ej. las notas propias de productos). `test/migrations-reversible.int.test.ts` y `test/invoice-single-document.int.test.ts` prueban la conversión de datos y la reversión de punta a punta.
 
 ## Flujo de trabajo con migraciones
 
