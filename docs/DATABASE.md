@@ -260,7 +260,7 @@ erDiagram
 |               | `note_option_categories` | Categorías a las que aplica cada nota (muchos a muchos), con el orden dentro de cada una                                               |
 |               | `note_option_products`   | Notas propias de un producto: reemplazan las de su categoría                                                                           |
 |               | `products`               | Productos con precio, costo teórico, estación y disponibilidad                                                                         |
-| Inventario    | `ingredients`            | Insumos con stock, mínimo y costo promedio                                                                                             |
+| Inventario    | `ingredients`            | Insumos con stock (puede quedar negativo, ver ADR 0021), mínimo y costo promedio                                                       |
 |               | `recipes`                | Líneas de receta producto ↔ insumo                                                                                                     |
 |               | `inventory_movements`    | Kardex inmutable: compras, entradas, salidas, mermas, ventas, reversos y ajustes                                                       |
 |               | `suppliers`              | Proveedores                                                                                                                            |
@@ -319,6 +319,10 @@ Los roles de sistema se crean con el seed, que solo corre en instalaciones nueva
 ### Revertir una migración
 
 Prisma no revierte migraciones. Las que cambian datos traen un `down.sql` en su carpeta (desde `20261003120000_note_options_many_to_many`), que el migrador ignora. Para revertir, con un respaldo hecho y la app detenida, se aplican de la más nueva a la más vieja; cada `down.sql` también borra su fila de `_prisma_migrations`, así la siguiente actualización la vuelve a aplicar:
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f apps/backend/prisma/migrations/20261216130000_block_sales_without_stock/down.sql
+```
 
 ```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f apps/backend/prisma/migrations/20261003121000_staff_call_recipient_seen_escalation/down.sql

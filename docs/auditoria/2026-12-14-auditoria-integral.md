@@ -212,9 +212,10 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 - **Solución:** reabrir automáticamente la app al morir (tarea programada o servicio de Windows) o separar el backend como servicio; mientras tanto, documentar que la app debe quedar en la bandeja y activar "Iniciar con Windows".
 - **Corrección:** tarea programada "vigilante" por usuario que reabre Karbon en menos de un minuto y respeta "Salir"; además, el backend ya no se rinde tras 5 caídas, se vigila `/health` (PostgreSQL caído o backend colgado) y un arranque fallido se reintenta. El servicio de Windows queda como mejora futura. Ver [ADR 0018](../adr/0018-reapertura-automatica.md).
 
-### KRB-14 · Stock negativo sin política documentada (H-08) — MEDIO — Pendiente
+### KRB-14 · Stock negativo sin política documentada (H-08) — MEDIO — Corregido (rama `feature/politica-stock-negativo`)
 
 - **Solución:** documentar la política en `DATABASE.md`/`MANUAL.md`, marcar en el kardex las ventas que dejaron saldo negativo y ofrecer en Configuración la opción de bloquear la venta sin existencias.
+- **Corrección:** las tres partes; lo disponible descuenta lo que ya piden los pedidos abiertos. Ver [ADR 0021](../adr/0021-politica-stock-negativo.md).
 
 ### KRB-15 · Una caja para varios puntos de cobro (H-09) — BAJO — Decisión de diseño
 
@@ -243,7 +244,7 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 | 0011 Servidor embebido supervisado   | `watchParent` apaga la LAN si muere Electron                                             | Sí, con el vigilante de la ADR 0018.                               |
 | 0012–0015                            | Sin riesgos de integridad encontrados                                                    | Sí.                                                                |
 | Una caja global (DATABASE.md)        | H-09                                                                                     | Sí para un local; revisar para multi-caja.                         |
-| Stock negativo permitido (implícito) | Costos y alertas engañosos                                                               | Documentar y hacer configurable.                                   |
+| Stock negativo permitido (implícito) | Costos y alertas engañosos                                                               | Sí, documentado y configurable (ADR 0021).                         |
 
 ---
 
@@ -264,7 +265,7 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 | KRB-06 | Idempotencia                       | A       | MEDIO     | Baja                                    | P2        | Corregido en parte |
 | KRB-11 | Tokens en localStorage, sin CSP    | B       | MEDIO     | Baja                                    | P3        | Pendiente          |
 | KRB-13 | Servidor atado a Electron          | H       | MEDIO     | Media                                   | P2        | Corregido          |
-| KRB-14 | Stock negativo                     | E       | MEDIO     | Alta                                    | P3        | Pendiente          |
+| KRB-14 | Stock negativo                     | E       | MEDIO     | Alta                                    | P3        | Corregido          |
 | KRB-15 | Una caja global                    | C       | BAJO      | Baja                                    | P4        | Diseño             |
 | KRB-16 | `CURRENT_DATE` en rangos           | F       | BAJO      | Baja                                    | P4        | Pendiente          |
 | KRB-17 | Puerto 55432 reservado             | J       | INFO      | —                                       | P4        | Pendiente          |

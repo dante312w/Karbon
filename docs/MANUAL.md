@@ -115,6 +115,7 @@ Al bloquear el celular o cambiar de app, iOS pausa Karbon. Al volver, la app se 
   - Los "necesito cobrar" se cierran solos al cobrar la cuenta, y al cerrar la caja se cancelan los que quedaron abiertos.
 - **Ingresos / retiros** de efectivo y **gastos** desde Caja.
 - **Inventario**: registra compras (actualizan el costo promedio), entradas, salidas, mermas y ajustes por conteo. Las alertas avisan qué insumos están bajo el mínimo.
+- **Vender sin inventario**: por defecto Karbon deja vender aunque un insumo no alcance (por ejemplo, si llegó mercancía que aún no registraste). En **Inventario → Movimientos** esas ventas aparecen como **Vendido sin existencias**: registra la compra o un ajuste por conteo para corregir el saldo. Si prefieres que no se pueda pedir lo que no hay, activa **No vender productos sin inventario suficiente** en **Configuración → Negocio**; los pedidos abiertos ya cuentan como reservados.
 
 ### Cerrar caja
 
