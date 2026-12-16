@@ -1,3 +1,6 @@
+import { cp, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ensureDatabase, migrate } from '../src/database/migrator.js';
@@ -17,6 +20,40 @@ describe('migrador del servidor embebido', () => {
     const second = await migrate(DATABASE_URL, MIGRATIONS_DIR);
     expect(second.applied).toEqual([]);
     expect(second.alreadyApplied).toBe(first.applied.length);
+  });
+
+  it('avisa antes de aplicar una actualización, nunca en una instalación nueva', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'karbon-migraciones-'));
+    try {
+      const all = (await readdir(MIGRATIONS_DIR, { withFileTypes: true }))
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+        .sort();
+      const last = all.at(-1) ?? '';
+      // Instalación de la versión anterior: todas menos la última.
+      for (const name of all.slice(0, -1))
+        await cp(join(MIGRATIONS_DIR, name), join(dir, name), { recursive: true });
+      const url = testDatabaseUrl('karbon_migrator_update_test');
+      await recreateDatabase(url);
+      await ensureDatabase(url);
+      const calls: string[][] = [];
+      const beforeApply = (pending: string[]) => {
+        calls.push(pending);
+        return Promise.resolve();
+      };
+      await migrate(url, dir, { beforeApply });
+      expect(calls).toEqual([]);
+
+      await cp(join(MIGRATIONS_DIR, last), join(dir, last), { recursive: true });
+      const update = await migrate(url, dir, { beforeApply });
+      expect(calls).toEqual([[last]]);
+      expect(update.applied).toEqual([last]);
+
+      await migrate(url, dir, { beforeApply });
+      expect(calls).toHaveLength(1);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   it('es compatible con Prisma: `prisma migrate deploy` no encuentra nada pendiente', () => {

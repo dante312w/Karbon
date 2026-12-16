@@ -26,6 +26,7 @@ const REASON_LABEL: Record<BackupDto['reason'], string> = {
   CASH_CLOSE: 'Cierre de caja',
   MANUAL: 'Manual',
   PRE_RESTORE: 'Antes de restaurar',
+  PRE_UPDATE: 'Antes de actualizar',
 };
 
 function formatSize(bytes: number): string {

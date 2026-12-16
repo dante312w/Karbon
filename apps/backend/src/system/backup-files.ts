@@ -7,6 +7,7 @@ const REASON_SLUG: Readonly<Record<Reason, string>> = {
   CASH_CLOSE: 'cierre-caja',
   MANUAL: 'manual',
   PRE_RESTORE: 'antes-restaurar',
+  PRE_UPDATE: 'antes-actualizar',
 };
 
 const FILE_PATTERN = /^karbon-([0-9]{8})-([0-9]{6})-([a-z-]+)\.dump$/;
@@ -66,6 +67,7 @@ export const RETENTION: Readonly<Record<Reason, number>> = {
   CASH_CLOSE: 31,
   MANUAL: 10,
   PRE_RESTORE: 5,
+  PRE_UPDATE: 5,
 };
 export const MONTHLY_KEPT = 12;
 

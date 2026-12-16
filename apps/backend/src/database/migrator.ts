@@ -47,9 +47,18 @@ export async function ensureDatabase(databaseUrl: string): Promise<void> {
   }
 }
 
+export interface MigrateOptions {
+  /**
+   * Se llama una vez, antes de aplicar, si una base ya migrada tiene migraciones pendientes
+   * (una actualización), con sus nombres. No se llama en una instalación nueva.
+   */
+  beforeApply?: (pending: string[]) => Promise<void>;
+}
+
 export async function migrate(
   databaseUrl: string,
   migrationsDir: string,
+  options: MigrateOptions = {},
 ): Promise<MigrationResult> {
   const names = (await readdir(migrationsDir, { withFileTypes: true }))
     .filter((entry) => entry.isDirectory())
@@ -69,6 +78,8 @@ export async function migrate(
     );
     const applied = new Map(done.rows.map((row) => [row.migration_name, row.checksum]));
     const result: MigrationResult = { applied: [], alreadyApplied: 0 };
+    const pending = names.filter((name) => !applied.has(name));
+    if (pending.length > 0 && applied.size > 0) await options.beforeApply?.(pending);
 
     for (const name of names) {
       const sql = await readFile(join(migrationsDir, name, 'migration.sql'), 'utf8');
