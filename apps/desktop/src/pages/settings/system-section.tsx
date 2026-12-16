@@ -18,6 +18,7 @@ import { useState } from 'react';
 import { ConfirmDialog } from '../../components/confirm-dialog';
 import { formatDate, formatDateTime } from '../../lib/format';
 import { useRuntime } from '../../lib/runtime-context';
+import { BackupProtection } from './backup-protection';
 import { Section } from './section';
 
 const REASON_LABEL: Record<BackupDto['reason'], string> = {
@@ -206,17 +207,16 @@ function BackupsSection({ canWrite }: { canWrite: boolean }) {
     onSuccess: (backup) => toast.success(`Respaldo creado (${formatSize(backup.sizeBytes)})`),
     onError: notifyError,
   });
+  const reloadAfterRestore = () => {
+    toast.success('Respaldo restaurado. La aplicación se recargará.');
+    window.setTimeout(() => {
+      window.location.reload();
+    }, 1500);
+  };
   const restore = useApiMutation(
     (fileName: string) => api.system.restoreBackup(fileName),
     invalidate,
-    {
-      onSuccess: () => {
-        toast.success('Respaldo restaurado. La aplicación se recargará.');
-        window.setTimeout(() => {
-          window.location.reload();
-        }, 1500);
-      },
-    },
+    { onSuccess: reloadAfterRestore },
   );
   const columns: Column<BackupDto>[] = [
     { key: 'date', header: 'Fecha', cell: (backup) => formatDateTime(backup.createdAt) },
@@ -248,7 +248,7 @@ function BackupsSection({ canWrite }: { canWrite: boolean }) {
   return (
     <Section
       title="Respaldos"
-      description="Se hace uno automático cada noche y al cerrar la caja. Se conservan los últimos 30."
+      description="Se hace uno automático cada noche y al cerrar la caja. Se conservan los últimos 14 nocturnos, el primero de cada mes durante un año, 31 cierres de caja y 10 manuales."
       actions={
         canWrite ? (
           <Button
@@ -269,6 +269,9 @@ function BackupsSection({ canWrite }: { canWrite: boolean }) {
         </p>
       ) : null}
       {backups.data ? (
+        <BackupProtection canWrite={canWrite} onRestored={reloadAfterRestore} />
+      ) : null}
+      {backups.data ? (
         <DataTable
           columns={columns}
           rows={backups.data}
@@ -282,7 +285,7 @@ function BackupsSection({ canWrite }: { canWrite: boolean }) {
           if (!open) setRestoring(null);
         }}
         title="Restaurar respaldo"
-        description={`Se reemplazan TODOS los datos por los del ${restoring ? formatDateTime(restoring.createdAt) : ''}. Antes se guarda un respaldo del estado actual. Las demás terminales deben volver a ingresar.`}
+        description={`Se reemplazan TODOS los datos por los guardados el ${restoring ? formatDateTime(restoring.createdAt) : ''}, y antes se guarda un respaldo del estado actual. Mientras tanto, las demás terminales quedan en pausa.`}
         confirmLabel="Restaurar"
         destructive
         onConfirm={() => restore.mutateAsync(restoring?.fileName ?? '')}

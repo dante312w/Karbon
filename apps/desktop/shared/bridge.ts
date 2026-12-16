@@ -10,6 +10,7 @@ export const IpcChannel = {
   PRINT_HTML: 'print:html',
   SAVE_PDF: 'print:save-pdf',
   SET_AUTO_START: 'app:set-auto-start',
+  CHOOSE_FOLDER: 'app:choose-folder',
 } as const;
 
 export interface DesktopAppInfo {
@@ -58,4 +59,6 @@ export interface DesktopBridge {
   /** Devuelve la ruta guardada o `null` si el usuario canceló. */
   savePdf: (request: SavePdfRequest) => Promise<string | null>;
   setAutoStart: (enabled: boolean) => Promise<boolean>;
+  /** Diálogo para elegir una carpeta (copia externa de respaldos); `null` si se cancela. */
+  chooseFolder: (title: string) => Promise<string | null>;
 }
