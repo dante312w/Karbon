@@ -333,7 +333,7 @@ Lo que el modelo anterior no puede representar se indica al inicio de cada `down
 ## Flujo de trabajo con migraciones
 
 ```bash
-npm run db:up        # PostgreSQL 18 en Docker (puerto 55432)
+npm run db:up        # PostgreSQL 18 en Docker (puerto 25432)
 npm run db:migrate   # prisma migrate dev: crea y aplica una migración a partir de schema.prisma
 npm run db:deploy    # prisma migrate deploy: aplica migraciones pendientes (CI, producción)
 npm run db:seed      # seed idempotente
