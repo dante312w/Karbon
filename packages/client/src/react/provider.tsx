@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { createApi } from '../api';
 import { ApiError, HttpClient } from '../http-client';
-import { createLocalSessionStore } from '../session-store';
+import { createBrowserSessionStore } from '../session-store';
 import { KarbonContext, type KarbonContextValue, type KarbonSocket } from './context';
 import {
   clearPersistedCache,
@@ -16,7 +16,7 @@ import { bindRealtimeCache, bindResumeSync } from './realtime';
 export interface KarbonProviderProps {
   /** Origen del servidor. Vacío = mismo origen (PWA o renderer servidos por el backend). */
   baseUrl: string;
-  /** Clave de la sesión en localStorage (distinta por app para no mezclar sesiones). */
+  /** Clave de la sesión en el almacenamiento del navegador (distinta por app). */
   storageKey: string;
   /**
    * Identificador del build de la app. La caché que guardó otro build se descarta al abrir:
@@ -31,7 +31,8 @@ function cachePrefix(storageKey: string): string {
 }
 
 function createClient(baseUrl: string, storageKey: string, cache: string): KarbonContextValue {
-  const sessions = createLocalSessionStore(storageKey);
+  // Mismo origen: refresh token en cookie HttpOnly. Otro origen (Electron): en sessionStorage.
+  const sessions = createBrowserSessionStore(storageKey, baseUrl === '' ? 'cookie' : 'token');
   const http = new HttpClient(baseUrl, sessions);
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -81,8 +82,13 @@ export function KarbonProvider({
   useEffect(() => {
     const { socket, sessions, http, queryClient } = client;
     const sync = (): void => {
-      if (sessions.get()) {
-        if (!socket.connected) socket.connect();
+      const session = sessions.get();
+      if (session) {
+        if (socket.connected) return;
+        // Al abrir, la sesión se recupera con la cookie antes de conectar el tiempo real; al
+        // renovarse, `set` vuelve a llamar a sync y conecta.
+        if (session.expiresAt > Date.now()) socket.connect();
+        else void http.refresh();
       } else {
         socket.disconnect();
         queryClient.clear();

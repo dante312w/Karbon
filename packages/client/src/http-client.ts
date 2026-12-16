@@ -126,7 +126,8 @@ export class HttpClient {
         const response = await this.send(
           'POST',
           '/auth/refresh',
-          { refreshToken: current.refreshToken },
+          // En modo cookie el token lo envía el navegador.
+          current.refreshToken ? { refreshToken: current.refreshToken } : {},
           {},
           undefined,
         );
@@ -157,6 +158,8 @@ export class HttpClient {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (token) headers.Authorization = `Bearer ${token}`;
+    // Pide al servidor el refresh token en cookie `HttpOnly` (solo mismo origen, ADR 0024).
+    if (this.sessions.mode === 'cookie') headers['X-Karbon-Session'] = 'cookie';
     if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
     const signals = [AbortSignal.timeout(TIMEOUT_MS), ...(options.signal ? [options.signal] : [])];
     try {
