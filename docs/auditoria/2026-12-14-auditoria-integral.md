@@ -201,10 +201,11 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 - **Dónde:** `packages/client/src/session-store.ts:40-79`, `bootstrap/configure-app.ts:46`.
 - **Solución:** activar CSP estricta para la PWA y `/app/` (probar en navegador), y mover el refresh token a cookie `HttpOnly; SameSite=Strict` con protección CSRF. Cambia el flujo de sesión: necesita decisión y prueba en iOS.
 
-### KRB-12 · Respaldos (H-10) — ALTO — Pendiente
+### KRB-12 · Respaldos (H-10) — ALTO — Corregido (rama `feature/respaldos-externos`)
 
 - Sin cifrado, mismo disco, retención efectiva de ~15 días (30 archivos entre nocturnos y cierres), restauración con clientes conectados.
 - **Solución:** copia a USB/carpeta externa configurable, cifrado con clave de la instalación, retención por tipo, restauración en modo mantenimiento (desconectar sockets, rechazar escrituras) y prueba mensual de restauración.
+- **Corrección:** las cinco partes. La clave de cifrado la elige el administrador (decisión del equipo) para poder abrir las copias en un equipo nuevo. Ver [ADR 0017](../adr/0017-respaldos-externos-cifrados.md).
 
 ### KRB-13 · Servidor ligado a la app de escritorio (H-11) — MEDIO — Pendiente
 
@@ -258,7 +259,7 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 | KRB-08 | Sin CI, `main` vacía, repo público | J       | ALTO      | Alta                                    | P1        | Pendiente          |
 | KRB-09 | Dependencias vulnerables           | J       | ALTO      | Media                                   | P1        | Pendiente          |
 | KRB-10 | HTTP en claro                      | A       | ALTO      | Media                                   | P2        | Corregido          |
-| KRB-12 | Respaldos                          | H       | ALTO      | Media                                   | P2        | Pendiente          |
+| KRB-12 | Respaldos                          | H       | ALTO      | Media                                   | P2        | Corregido          |
 | KRB-06 | Idempotencia                       | A       | MEDIO     | Baja                                    | P2        | Corregido en parte |
 | KRB-11 | Tokens en localStorage, sin CSP    | B       | MEDIO     | Baja                                    | P3        | Pendiente          |
 | KRB-13 | Servidor atado a Electron          | H       | MEDIO     | Media                                   | P2        | Pendiente          |

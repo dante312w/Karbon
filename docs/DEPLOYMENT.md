@@ -144,7 +144,7 @@ flowchart TB
 ### Operación
 
 - **IP estable**: reservar la IP del PC servidor en el router (DHCP). Las PWAs instaladas quedan ligadas a esa dirección.
-- **Respaldos** (`pg_dump -Fc`): automático a las 03:00, al cerrar caja y manual desde Configuración → Sistema; se conservan los 30 más recientes en `data/backups`. Restaurar guarda antes un respaldo "antes de restaurar" y reemplaza la base en una sola transacción. Recomendado: copiar `data/backups` a un disco externo o a la nube periódicamente.
+- **Respaldos** (`pg_dump -Fc`): automático a las 03:00, al cerrar caja y manual desde Configuración → Sistema, con retención por motivo en `data/backups`. Con la copia externa activada, cada respaldo se copia cifrado (AES-256-GCM, clave del administrador) a una USB o disco externo. Restaurar pone el servidor en mantenimiento, guarda antes un respaldo "antes de restaurar" y reemplaza la base en una sola transacción. El día 1 de cada mes se prueba restaurar el último respaldo en una base aparte. Detalles en la [ADR 0017](adr/0017-respaldos-externos-cifrados.md).
 - **Mantenimiento**: a las 04:00 se limpian claves de idempotencia (> 2 días) y sesiones vencidas.
 - **Actualizaciones**: instalar la versión nueva encima; las migraciones se aplican al arrancar y los datos se conservan.
 - **Auditoría**: Configuración → Auditoría muestra anulaciones, descuentos, cierres de caja, cambios de permisos y de configuración.

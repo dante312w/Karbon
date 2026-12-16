@@ -37,7 +37,7 @@ Todas las respuestas de error siguen `ApiErrorBody`:
 }
 ```
 
-Códigos (`ErrorCode` en `@karbon/types`): genéricos (`VALIDATION_FAILED`, `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `REFRESH_TOKEN_INVALID`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `RATE_LIMITED`, `INTERNAL_ERROR`), idempotencia (`IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_KEY_REUSED`), pedidos (`ORDER_VERSION_CONFLICT`, `ORDER_NOT_EDITABLE`, `ORDER_EMPTY`, `ORDER_HAS_PAYMENTS`, `ORDER_HAS_UNSENT_ITEMS`, `ITEM_ALREADY_SENT`, `PRODUCT_UNAVAILABLE`, `TABLE_OCCUPIED`, `TABLE_REQUIRED`, `INVALID_STATUS_TRANSITION`, `DISCOUNT_LIMIT_EXCEEDED`), caja (`CASH_SESSION_REQUIRED`, `CASH_SESSION_ALREADY_OPEN`, `PAYMENT_EXCEEDS_BALANCE`, `INSUFFICIENT_TENDERED`), facturación e impresión (`NUMBERING_RANGE_EXHAUSTED`, `FISCAL_PROVIDER_NOT_CONFIGURED`, `PRINTER_UNREACHABLE`, `PRINTER_NOT_SUPPORTED`) y sistema (`SETUP_ALREADY_COMPLETED`, `LICENSE_INVALID` con `402`, `BACKUP_UNAVAILABLE`, `HTTPS_REQUIRED` con `403`: modo solo HTTPS y llamada por HTTP desde otro equipo, ver [ADR 0016](adr/0016-modo-solo-https.md)).
+Códigos (`ErrorCode` en `@karbon/types`): genéricos (`VALIDATION_FAILED`, `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `REFRESH_TOKEN_INVALID`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `RATE_LIMITED`, `INTERNAL_ERROR`), idempotencia (`IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_KEY_REUSED`), pedidos (`ORDER_VERSION_CONFLICT`, `ORDER_NOT_EDITABLE`, `ORDER_EMPTY`, `ORDER_HAS_PAYMENTS`, `ORDER_HAS_UNSENT_ITEMS`, `ITEM_ALREADY_SENT`, `PRODUCT_UNAVAILABLE`, `TABLE_OCCUPIED`, `TABLE_REQUIRED`, `INVALID_STATUS_TRANSITION`, `DISCOUNT_LIMIT_EXCEEDED`), caja (`CASH_SESSION_REQUIRED`, `CASH_SESSION_ALREADY_OPEN`, `PAYMENT_EXCEEDS_BALANCE`, `INSUFFICIENT_TENDERED`), facturación e impresión (`NUMBERING_RANGE_EXHAUSTED`, `FISCAL_PROVIDER_NOT_CONFIGURED`, `PRINTER_UNREACHABLE`, `PRINTER_NOT_SUPPORTED`) y sistema (`SETUP_ALREADY_COMPLETED`, `LICENSE_INVALID` con `402`, `BACKUP_UNAVAILABLE`, `BACKUP_PASSWORD_INVALID`, `MAINTENANCE_IN_PROGRESS` con `503` mientras se restaura un respaldo, `HTTPS_REQUIRED` con `403`: modo solo HTTPS y llamada por HTTP desde otro equipo, ver [ADR 0016](adr/0016-modo-solo-https.md)).
 
 ## Endpoints
 
@@ -45,21 +45,27 @@ Todas las rutas cuelgan de `/api/v1`. "Público" = sin token; "autenticado" = cu
 
 ### Sistema, instalación y licencia
 
-| Método y ruta                     | Permiso          | Descripción                                                                                                               |
-| --------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `GET /health`                     | público          | Estado del servidor y de la base (`503` + `degraded` si PostgreSQL no responde)                                           |
-| `GET /system/info`                | público          | Nombre, versión, URLs LAN (sin VPN, WSL ni Docker) y dónde abrir la app de meseros (`waiterAppUrls`) y el KDS (`kdsUrls`) |
-| `GET /system/certificate`         | público          | Si hay HTTPS, sus URLs, la huella de la CA local y si está el modo solo HTTPS (`httpsOnly`)                               |
-| `PUT /system/https-only`          | `settings:write` | `{ enabled }`: activa o desactiva el modo solo HTTPS (requiere HTTPS habilitado)                                          |
-| `GET /system/ca.crt`              | público          | Certificado de la CA local para instalar en los celulares                                                                 |
-| `GET /setup/status`               | público          | `{ required, businessMode, restaurantName }`                                                                              |
-| `POST /setup`                     | público, 1 vez   | Asistente: negocio, modo, moneda, administrador y demo; devuelve la sesión                                                |
-| `GET /license`                    | autenticado      | Estado: `TRIAL`, `ACTIVE`, `EXPIRED` o `INVALID`, titular y vencimiento                                                   |
-| `POST /license`                   | `settings:write` | Activa una clave `KARBON1.…`                                                                                              |
-| `GET /backups`                    | `settings:read`  | Respaldos disponibles                                                                                                     |
-| `POST /backups`                   | `settings:write` | Respaldo manual inmediato                                                                                                 |
-| `POST /backups/:fileName/restore` | `settings:write` | Restaura (antes guarda un respaldo del estado actual)                                                                     |
-| `GET /audit-logs`                 | `audit:read`     | Bitácora paginada; filtros `search` (acción), `entity`, `userId`, `from`, `to`                                            |
+| Método y ruta                              | Permiso          | Descripción                                                                                                               |
+| ------------------------------------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`                              | público          | Estado del servidor y de la base (`503` + `degraded` si PostgreSQL no responde)                                           |
+| `GET /system/info`                         | público          | Nombre, versión, URLs LAN (sin VPN, WSL ni Docker) y dónde abrir la app de meseros (`waiterAppUrls`) y el KDS (`kdsUrls`) |
+| `GET /system/certificate`                  | público          | Si hay HTTPS, sus URLs, la huella de la CA local y si está el modo solo HTTPS (`httpsOnly`)                               |
+| `PUT /system/https-only`                   | `settings:write` | `{ enabled }`: activa o desactiva el modo solo HTTPS (requiere HTTPS habilitado)                                          |
+| `GET /system/ca.crt`                       | público          | Certificado de la CA local para instalar en los celulares                                                                 |
+| `GET /setup/status`                        | público          | `{ required, businessMode, restaurantName }`                                                                              |
+| `POST /setup`                              | público, 1 vez   | Asistente: negocio, modo, moneda, administrador y demo; devuelve la sesión                                                |
+| `GET /license`                             | autenticado      | Estado: `TRIAL`, `ACTIVE`, `EXPIRED` o `INVALID`, titular y vencimiento                                                   |
+| `POST /license`                            | `settings:write` | Activa una clave `KARBON1.…`                                                                                              |
+| `GET /backups`                             | `settings:read`  | Respaldos disponibles                                                                                                     |
+| `POST /backups`                            | `settings:write` | Respaldo manual inmediato                                                                                                 |
+| `POST /backups/:fileName/restore`          | `settings:write` | Restaura (antes guarda un respaldo del estado actual)                                                                     |
+| `GET /backups/status`                      | `settings:read`  | Copia externa (carpeta, última copia, último error, si está en el mismo disco) y última prueba de restauración            |
+| `PUT /backups/external`                    | `settings:write` | `{ directory, password }`: activa la copia externa cifrada y copia allí el último respaldo                                |
+| `DELETE /backups/external`                 | `settings:write` | Desactiva la copia externa (no borra las copias hechas)                                                                   |
+| `GET /backups/external`                    | `settings:read`  | Copias cifradas (`.dump.kbk`) en la carpeta externa                                                                       |
+| `POST /backups/external/:fileName/restore` | `settings:write` | `{ password }`: restaura una copia externa (modo mantenimiento)                                                           |
+| `POST /backups/verify`                     | `settings:write` | Restaura el último respaldo en una base aparte, la revisa y la borra                                                      |
+| `GET /audit-logs`                          | `audit:read`     | Bitácora paginada; filtros `search` (acción), `entity`, `userId`, `from`, `to`                                            |
 
 ### Autenticación, usuarios y roles
 

@@ -125,10 +125,12 @@ Al bloquear el celular o cambiar de app, iOS pausa Karbon. Al volver, la app se 
 
 ## 8. Respaldos
 
-- Automáticos: todos los días a las 3:00 a. m. (con el PC encendido) y cada vez que se cierra caja. Se guardan los últimos 30.
+- Automáticos: todos los días a las 3:00 a. m. (con el PC encendido) y cada vez que se cierra caja. Se guardan los últimos 14 nocturnos, el primero de cada mes durante un año, 31 cierres de caja y 10 manuales.
 - Manual: **Configuración → Sistema → Respaldar ahora**.
-- Restaurar: en la misma lista, **Restaurar** sobre el respaldo deseado (antes se guarda una copia del estado actual).
-- Recomendado: copia de vez en cuando la carpeta `%APPDATA%\Karbon POS\data\backups` a una memoria USB o a la nube.
+- **Copia en una USB (recomendado):** en **Configuración → Sistema → Copia externa cifrada**, elige la carpeta de una USB o disco externo y escribe una **clave de respaldos** de al menos 12 caracteres. **Anótala en un lugar seguro**: sin ella las copias no se pueden abrir. Desde ese momento cada respaldo se copia cifrado a esa carpeta. Si la USB no está conectada, el respaldo se hace igual en el PC y la pantalla avisa que no se pudo copiar.
+- **Prueba de restauración:** cada mes Karbon comprueba solo que el último respaldo se puede restaurar, sin tocar tus datos. El resultado aparece en la misma pantalla; con **Probar ahora** lo repites cuando quieras.
+- Restaurar: en la lista, **Restaurar** sobre el respaldo deseado. Antes se guarda una copia del estado actual y, durante unos segundos, las demás terminales quedan en pausa y luego se reconectan solas.
+- **Si el PC se daña:** instala Karbon en el equipo nuevo, conecta la USB, configura la copia externa con esa carpeta y la **misma clave**, y pulsa **Restaurar** sobre la copia que quieras recuperar.
 
 ## 9. Licencia
 
