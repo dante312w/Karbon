@@ -3,10 +3,24 @@ import type { ServerInfo } from '@karbon/types';
 import type { ServerStatus } from '../../shared/bridge';
 import { BackendProcess } from './backend';
 import { loadServerConfig, type ServerConfig } from './config';
+import { type HealthCheck, HEALTH_INTERVAL_MS, HealthTracker } from './health-tracker';
 import { resolveServerPaths, type ServerPaths } from './paths';
 import { EmbeddedPostgres } from './postgres';
 
 const HEALTH_TIMEOUT_MS = 120_000;
+/** Si el arranque falla (puerto ocupado, base de datos que no sube…), se reintenta. */
+const START_RETRY_MS = 60_000;
+
+async function checkHealth(url: string): Promise<HealthCheck> {
+  try {
+    const response = await fetch(`${url}/api/v1/health`, { signal: AbortSignal.timeout(5_000) });
+    if (response.ok) return 'ok';
+    // 503: el backend responde pero no llega a PostgreSQL.
+    return response.status === 503 ? 'database-down' : 'no-response';
+  } catch {
+    return 'no-response';
+  }
+}
 
 async function waitForHealth(url: string, timeoutMs: number): Promise<void> {
   const deadline = Date.now() + timeoutMs;
@@ -40,6 +54,11 @@ export class ServerSupervisor {
     waiterAppUrls: [],
   };
   private readonly listeners = new Set<(status: ServerStatus) => void>();
+  private readonly health = new HealthTracker();
+  private healthTimer: NodeJS.Timeout | null = null;
+  private retryTimer: NodeJS.Timeout | null = null;
+  private stopping = false;
+  private lastWaiterAppUrls: string[] = [];
 
   get status(): ServerStatus {
     return this.current;
@@ -62,6 +81,8 @@ export class ServerSupervisor {
   }
 
   async start(): Promise<void> {
+    this.retryTimer = null;
+    if (this.stopping) return;
     try {
       const config = await this.prepare();
       this.update({ state: 'starting', message: 'Iniciando la base de datos…', waiterAppUrls: [] });
@@ -91,17 +112,60 @@ export class ServerSupervisor {
       const info = (await fetch(`${this.serverUrl}/api/v1/system/info`).then((response) =>
         response.json(),
       )) as ServerInfo;
+      this.lastWaiterAppUrls = info.waiterAppUrls;
       this.update({ state: 'running', message: null, waiterAppUrls: info.waiterAppUrls });
+      this.healthTimer ??= setInterval(() => void this.watchHealth(), HEALTH_INTERVAL_MS);
     } catch (error) {
       this.update({
         state: 'error',
-        message: error instanceof Error ? error.message : String(error),
+        message: `${error instanceof Error ? error.message : String(error)} Se reintenta en un minuto.`,
         waiterAppUrls: [],
       });
+      // Si mientras tanto se pidió apagar, `start()` no hace nada y `stop()` limpia el temporizador.
+      this.retryTimer = setTimeout(() => void this.start(), START_RETRY_MS);
+    }
+  }
+
+  /**
+   * Vigila que el servidor responda, no solo que el proceso exista: si PostgreSQL se cayó lo
+   * vuelve a levantar y si el backend quedó colgado lo reinicia.
+   */
+  private async watchHealth(): Promise<void> {
+    if (this.stopping || this.current.state === 'starting') return;
+    const check = await checkHealth(this.serverUrl);
+    switch (this.health.record(check)) {
+      case 'degraded':
+        this.update({
+          state: 'error',
+          message:
+            check === 'database-down'
+              ? 'La base de datos no responde; intentando recuperarla…'
+              : 'El servidor no responde; intentando recuperarlo…',
+          waiterAppUrls: [],
+        });
+        return;
+      case 'recover':
+        try {
+          await this.postgres?.start();
+        } catch {
+          // Se vuelve a intentar en el siguiente ciclo.
+        }
+        if (check === 'no-response') this.backend.restart();
+        return;
+      case 'recovered':
+      case 'none':
+        // También cubre el aviso del reinicio automático del backend cuando ya volvió.
+        if (check === 'ok' && this.current.state === 'error') {
+          this.update({ state: 'running', message: null, waiterAppUrls: this.lastWaiterAppUrls });
+        }
+        return;
     }
   }
 
   async stop(): Promise<void> {
+    this.stopping = true;
+    if (this.healthTimer) clearInterval(this.healthTimer);
+    if (this.retryTimer) clearTimeout(this.retryTimer);
     await this.backend.stop();
     await this.postgres?.stop();
   }

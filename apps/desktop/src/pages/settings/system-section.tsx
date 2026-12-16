@@ -48,6 +48,7 @@ function AppSection() {
   const api = useApi();
   const { desktop } = useRuntime();
   const [autoStart, setAutoStart] = useState(desktop?.autoStart ?? false);
+  const [reopenIfClosed, setReopenIfClosed] = useState(desktop?.reopenIfClosed ?? null);
   const health = useQuery({
     queryKey: [...queryKeys.system, 'health'],
     queryFn: api.system.health,
@@ -76,6 +77,18 @@ function AppSection() {
           label="Iniciar Karbon con Windows (el servidor queda disponible para los celulares)"
           onCheckedChange={(enabled) => {
             void window.karbon?.setAutoStart(enabled).then(setAutoStart).catch(notifyError);
+          }}
+        />
+      ) : null}
+      {window.karbon && reopenIfClosed !== null ? (
+        <Switch
+          checked={reopenIfClosed}
+          label="Reabrir Karbon si se cierra o falla (Windows lo revisa cada minuto; no lo reabre si eliges Salir en la bandeja)"
+          onCheckedChange={(enabled) => {
+            void window.karbon
+              ?.setReopenIfClosed(enabled)
+              .then(setReopenIfClosed)
+              .catch(notifyError);
           }}
         />
       ) : null}

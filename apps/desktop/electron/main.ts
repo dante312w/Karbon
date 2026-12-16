@@ -1,3 +1,4 @@
+import { appendFile } from 'node:fs/promises';
 import { isAbsolute, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DESKTOP_APP_ORIGIN } from '@karbon/types';
@@ -18,8 +19,16 @@ import {
   type PrintHtmlRequest,
   type SavePdfRequest,
 } from '../shared/bridge';
+import {
+  type DesktopPreferences,
+  PREFERENCES_FILE,
+  readPreferences,
+  shouldWatchdogLaunchContinue,
+  writePreferences,
+} from './desktop-preferences';
 import { listPrinters, printHtml, savePdf } from './printing';
 import { ServerSupervisor } from './server/supervisor';
+import { installWatchdog, removeWatchdog, WATCHDOG_ARG } from './server/watchdog-task';
 import { KarbonTray } from './tray';
 
 /** URL del renderer en desarrollo (`--renderer-url=http://localhost:5173`). */
@@ -27,8 +36,11 @@ const rendererUrl = process.argv
   .find((arg) => arg.startsWith('--renderer-url='))
   ?.slice('--renderer-url='.length);
 
-/** Arranque automático con Windows: el servidor sube sin mostrar la ventana. */
-const startHidden = process.argv.includes('--hidden');
+/** Lo abrió la tarea vigilante de Windows porque Karbon no estaba abierto (KRB-13). */
+const launchedByWatchdog = process.argv.includes(WATCHDOG_ARG);
+
+/** Arranque automático con Windows o por el vigilante: el servidor sube sin mostrar la ventana. */
+const startHidden = process.argv.includes('--hidden') || launchedByWatchdog;
 
 /**
  * Instalación real (o `--embedded` en desarrollo): este equipo es el servidor del
@@ -41,6 +53,11 @@ if (!app.isPackaged)
   app.setPath('userData', join(app.getPath('appData'), 'Karbon POS (desarrollo)'));
 
 const supervisor = embedded ? new ServerSupervisor() : null;
+
+/** El vigilante solo existe en la instalación real de Windows. */
+const watchdogAvailable = embedded && app.isPackaged && process.platform === 'win32';
+const preferencesFile = join(app.getPath('userData'), PREFERENCES_FILE);
+let preferences: DesktopPreferences = readPreferences(preferencesFile);
 let serverUrl = process.env.KARBON_SERVER_URL ?? 'http://localhost:3000';
 
 const RENDERER_DIR = join(import.meta.dirname, '..', 'dist');
@@ -125,6 +142,11 @@ function createMainWindow(): BrowserWindow {
   window.on('closed', () => {
     mainWindow = null;
   });
+  // Si el renderer de la caja se cae (memoria, GPU…), se recarga en lugar de quedar en blanco.
+  window.webContents.on('render-process-gone', (_event, details) => {
+    logDesktop(`La ventana se cerró inesperadamente (${details.reason}); recargando`);
+    if (!quitting && details.reason !== 'clean-exit') window.reload();
+  });
 
   // Los enlaces externos se abren en el navegador del sistema, nunca dentro de la app.
   window.webContents.setWindowOpenHandler(({ url }) => {
@@ -139,12 +161,75 @@ function createMainWindow(): BrowserWindow {
   return window;
 }
 
+/** Registro de la app de escritorio (el del servidor va en logs/server.log). */
+function logDesktop(message: string): void {
+  if (!supervisor) return;
+  const line = `${new Date().toISOString()} ${message}\n`;
+  void appendFile(join(supervisor.paths.logsDir, 'escritorio.log'), line).catch(() => undefined);
+}
+
+function savePreferences(next: DesktopPreferences): void {
+  preferences = next;
+  try {
+    writePreferences(preferencesFile, next);
+  } catch (error) {
+    logDesktop(`No se pudieron guardar las preferencias: ${String(error)}`);
+  }
+}
+
+/** Crea, actualiza o borra la tarea vigilante según la preferencia. */
+async function syncWatchdog(): Promise<void> {
+  if (!watchdogAvailable) return;
+  if (preferences.reopenIfClosed) await installWatchdog(process.execPath);
+  else await removeWatchdog();
+}
+
+async function setReopenIfClosed(enabled: boolean): Promise<boolean> {
+  if (!watchdogAvailable) return false;
+  const previous = preferences;
+  savePreferences({ ...preferences, reopenIfClosed: enabled });
+  try {
+    await syncWatchdog();
+  } catch (error) {
+    savePreferences(previous);
+    logDesktop(`No se pudo configurar el vigilante: ${String(error)}`);
+    throw new Error('Windows no permitió configurar la reapertura automática de Karbon.', {
+      cause: error,
+    });
+  }
+  tray?.update(supervisor?.status ?? { state: 'starting', message: null, waiterAppUrls: [] });
+  return preferences.reopenIfClosed;
+}
+
+/** "Salir" desde la bandeja apaga el servidor de toda la red: se confirma antes. */
+async function confirmQuit(): Promise<void> {
+  const { response } = await dialog.showMessageBox({
+    type: 'warning',
+    title: 'Karbon POS',
+    message: '¿Apagar Karbon POS?',
+    detail: `Los celulares, la cocina y las demás terminales se quedan sin servicio.${
+      watchdogAvailable && preferences.reopenIfClosed
+        ? ' Karbon no se volverá a abrir solo hasta que lo abras de nuevo.'
+        : ''
+    }`,
+    buttons: ['Apagar', 'Cancelar'],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true,
+  });
+  if (response !== 0) return;
+  savePreferences({ ...preferences, stoppedByUser: true });
+  quitting = true;
+  app.quit();
+}
+
 function registerIpcHandlers(): void {
   ipcMain.handle(IpcChannel.APP_INFO, (): DesktopAppInfo => ({
     appVersion: app.getVersion(),
     electronVersion: process.versions.electron,
     serverUrl,
     autoStart: app.getLoginItemSettings().openAtLogin,
+    reopenIfClosed: watchdogAvailable ? preferences.reopenIfClosed : null,
   }));
   ipcMain.handle(IpcChannel.LIST_PRINTERS, (event) => listPrinters(event.sender));
   ipcMain.handle(IpcChannel.PRINT_HTML, (_event, request: PrintHtmlRequest) => printHtml(request));
@@ -155,6 +240,9 @@ function registerIpcHandlers(): void {
     app.setLoginItemSettings({ openAtLogin: enabled, args: ['--hidden'] });
     return app.getLoginItemSettings().openAtLogin;
   });
+  ipcMain.handle(IpcChannel.SET_REOPEN_IF_CLOSED, (_event, enabled: boolean) =>
+    setReopenIfClosed(enabled),
+  );
   ipcMain.handle(IpcChannel.CHOOSE_FOLDER, async (event, title: string) => {
     const parent = BrowserWindow.fromWebContents(event.sender);
     const options: OpenDialogOptions = {
@@ -177,10 +265,27 @@ async function shutdown(): Promise<void> {
   }
 }
 
-if (!app.requestSingleInstanceLock()) {
+if (launchedByWatchdog && !shouldWatchdogLaunchContinue(preferences)) {
+  // Se apagó a propósito desde la bandeja, o la opción está desactivada.
+  app.exit(0);
+} else if (!app.requestSingleInstanceLock()) {
+  // Ya está abierto (lo habitual cuando el vigilante revisa cada minuto).
   app.quit();
 } else {
-  app.on('second-instance', showMainWindow);
+  app.on('second-instance', (_event, argv) => {
+    if (!argv.includes(WATCHDOG_ARG)) showMainWindow();
+  });
+
+  // Abrirlo a mano o con Windows borra la marca de "Salir": el vigilante vuelve a cuidarlo.
+  if (!launchedByWatchdog && preferences.stoppedByUser) {
+    savePreferences({ ...preferences, stoppedByUser: false });
+  }
+
+  // Un error inesperado del proceso principal se registra en lugar de mostrar un diálogo
+  // que dejaría la caja bloqueada sin nadie que lo cierre.
+  process.on('uncaughtException', (error) => {
+    logDesktop(`Error no controlado: ${error.stack ?? String(error)}`);
+  });
 
   void app.whenReady().then(async () => {
     // Ningún permiso del navegador (cámara, micrófono, geolocalización…) se concede por defecto.
@@ -193,11 +298,19 @@ if (!app.requestSingleInstanceLock()) {
     if (supervisor) {
       await supervisor.prepare();
       serverUrl = supervisor.serverUrl;
+      if (launchedByWatchdog) logDesktop('Karbon se reabrió automáticamente (vigilante)');
       tray = new KarbonTray(supervisor.paths.trayIcon, {
         open: showMainWindow,
-        quit: () => {
-          quitting = true;
-          app.quit();
+        quit: () => void confirmQuit(),
+        reopenIfClosed: () => (watchdogAvailable ? preferences.reopenIfClosed : null),
+        setReopenIfClosed: (enabled) => {
+          void setReopenIfClosed(enabled).catch((error: unknown) => {
+            void dialog.showMessageBox({
+              type: 'error',
+              title: 'Karbon POS',
+              message: error instanceof Error ? error.message : String(error),
+            });
+          });
         },
       });
       tray.update(supervisor.status);
@@ -205,6 +318,9 @@ if (!app.requestSingleInstanceLock()) {
         tray?.update(status);
       });
       void supervisor.start();
+      syncWatchdog().catch((error: unknown) => {
+        logDesktop(`No se pudo configurar el vigilante: ${String(error)}`);
+      });
     }
 
     if (!startHidden) showMainWindow();

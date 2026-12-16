@@ -13,6 +13,8 @@ const bridge: DesktopBridge = {
   savePdf: (request) => ipcRenderer.invoke(IpcChannel.SAVE_PDF, request) as Promise<string | null>,
   setAutoStart: (enabled) =>
     ipcRenderer.invoke(IpcChannel.SET_AUTO_START, enabled) as Promise<boolean>,
+  setReopenIfClosed: (enabled) =>
+    ipcRenderer.invoke(IpcChannel.SET_REOPEN_IF_CLOSED, enabled) as Promise<boolean>,
   chooseFolder: (title) =>
     ipcRenderer.invoke(IpcChannel.CHOOSE_FOLDER, title) as Promise<string | null>,
 };

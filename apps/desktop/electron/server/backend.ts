@@ -3,13 +3,12 @@ import { createWriteStream, type WriteStream } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ServerPaths } from './paths';
-
-const MAX_RESTARTS = 5;
-const RESTART_WINDOW_MS = 60_000;
+import { planRestart } from './restart-policy';
 
 /**
  * El backend NestJS corre como proceso hijo con el propio Node de Electron
- * (ELECTRON_RUN_AS_NODE): un fallo del servidor no cierra la caja y se reinicia solo.
+ * (ELECTRON_RUN_AS_NODE): un fallo del servidor no cierra la caja y se reinicia solo, sin
+ * rendirse nunca (ver `planRestart`).
  */
 export class BackendProcess {
   private child: ChildProcess | null = null;
@@ -24,6 +23,7 @@ export class BackendProcess {
 
   async start(env: Record<string, string>): Promise<void> {
     this.stopping = false;
+    if (this.child) return;
     await mkdir(this.paths.logsDir, { recursive: true });
     this.log ??= createWriteStream(join(this.paths.logsDir, 'server.log'), { flags: 'a' });
     this.spawn(env);
@@ -43,19 +43,23 @@ export class BackendProcess {
     child.once('exit', (code) => {
       this.child = null;
       if (this.stopping) return;
-      const now = Date.now();
-      this.restarts = [...this.restarts.filter((time) => now - time < RESTART_WINDOW_MS), now];
-      if (this.restarts.length > MAX_RESTARTS) {
+      const plan = planRestart(this.restarts, Date.now());
+      this.restarts = plan.history;
+      if (plan.coolingDown) {
         this.onCrash(
-          `El servidor se detuvo varias veces (código ${String(code)}). Revisa logs/server.log.`,
+          `El servidor se detuvo varias veces (código ${String(code)}); se reintenta en un minuto. Revisa logs/server.log.`,
         );
-        return;
       }
       setTimeout(() => {
-        if (!this.stopping) this.spawn(env);
-      }, 2_000);
+        if (!this.stopping && !this.child) this.spawn(env);
+      }, plan.delayMs);
     });
     this.child = child;
+  }
+
+  /** Servidor colgado (vivo pero sin responder): se termina y el reinicio automático lo levanta. */
+  restart(): void {
+    this.child?.kill();
   }
 
   async stop(): Promise<void> {
