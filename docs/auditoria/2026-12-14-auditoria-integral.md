@@ -168,11 +168,11 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 - **Descripción:** las entradas no tenían dueño: si otro mesero entraba en el celular, se reenviaban con su sesión; la clave de idempotencia es por usuario, así que un `addItems` que sí llegó la primera vez se duplicaba, y el pedido quedaba a nombre de otro. Un 401 (token vencido), un 409 `IDEMPOTENCY_IN_PROGRESS` o un 429 dejaban el pedido "fallido" para siempre; un 5xx no detenía el reenvío y rompía el orden.
 - **Solución:** `userId` en cada entrada; cada mesero ve y reenvía solo lo suyo; 401/429/5xx/en curso detienen el reenvío sin marcar fallo. Pruebas unitarias nuevas (7/7).
 
-### KRB-06 · Idempotencia que podía duplicar (H-02) — MEDIO — Corregido en parte
+### KRB-06 · Idempotencia que podía duplicar (H-02) — MEDIO — Corregido (rama `fix/idempotencia-transaccional`)
 
 - **Dónde:** `common/idempotency/idempotency.interceptor.ts:49-63, 87-92`.
 - **Solución:** guardar la respuesta ya no libera la clave si falla; una clave "en curso" de más de 2 min se reclama de forma atómica (antes bloqueaba 2 días); `@Idempotent` en movimientos de caja y gastos, y el escritorio envía clave en esos diálogos.
-- **Pendiente:** registrar la clave dentro de la misma transacción de negocio (cambio de diseño).
+- **Corrección final:** la operación marca su clave (`committed_at`) dentro de su propia transacción; un reintento de una operación ya confirmada recibe `IDEMPOTENCY_ALREADY_APPLIED` y nunca se repite. Ver [ADR 0022](../adr/0022-idempotencia-transaccional.md).
 
 ### KRB-07 · Cumplimiento DIAN: tiquete POS no electrónico — CRÍTICO (legal) — Pendiente
 
@@ -249,25 +249,25 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 
 ## 7. Matriz de riesgos
 
-| ID     | Problema                           | Dominio | Severidad | Probabilidad                            | Prioridad | Estado             |
-| ------ | ---------------------------------- | ------- | --------- | --------------------------------------- | --------- | ------------------ |
-| KRB-01 | Pagos fuera del arqueo             | C       | CRÍTICO   | Media (cada cierre con cobros en curso) | P1        | Corregido          |
-| KRB-07 | Tiquete POS no electrónico (DIAN)  | F       | CRÍTICO   | Alta                                    | P1        | Pendiente          |
-| KRB-02 | Documento duplicado                | F       | ALTO      | Baja                                    | P1        | Corregido          |
-| KRB-03 | Fuerza bruta de PIN                | B       | ALTO      | Media                                   | P1        | Corregido          |
-| KRB-04 | Sockets sin revalidación           | A/B     | ALTO      | Media                                   | P1        | Corregido          |
-| KRB-05 | Cola offline en celular compartido | A       | ALTO      | Media                                   | P1        | Corregido          |
-| KRB-08 | Sin CI, `main` vacía, repo público | J       | ALTO      | Alta                                    | P1        | Pendiente          |
-| KRB-09 | Dependencias vulnerables           | J       | ALTO      | Media                                   | P1        | Pendiente          |
-| KRB-10 | HTTP en claro                      | A       | ALTO      | Media                                   | P2        | Corregido          |
-| KRB-12 | Respaldos                          | H       | ALTO      | Media                                   | P2        | Corregido          |
-| KRB-06 | Idempotencia                       | A       | MEDIO     | Baja                                    | P2        | Corregido en parte |
-| KRB-11 | Tokens en localStorage, sin CSP    | B       | MEDIO     | Baja                                    | P3        | Pendiente          |
-| KRB-13 | Servidor atado a Electron          | H       | MEDIO     | Media                                   | P2        | Corregido          |
-| KRB-14 | Stock negativo                     | E       | MEDIO     | Alta                                    | P3        | Pendiente          |
-| KRB-15 | Una caja global                    | C       | BAJO      | Baja                                    | P4        | Diseño             |
-| KRB-16 | `CURRENT_DATE` en rangos           | F       | BAJO      | Baja                                    | P4        | Pendiente          |
-| KRB-17 | Puerto 55432 reservado             | J       | INFO      | —                                       | P4        | Pendiente          |
+| ID     | Problema                           | Dominio | Severidad | Probabilidad                            | Prioridad | Estado    |
+| ------ | ---------------------------------- | ------- | --------- | --------------------------------------- | --------- | --------- |
+| KRB-01 | Pagos fuera del arqueo             | C       | CRÍTICO   | Media (cada cierre con cobros en curso) | P1        | Corregido |
+| KRB-07 | Tiquete POS no electrónico (DIAN)  | F       | CRÍTICO   | Alta                                    | P1        | Pendiente |
+| KRB-02 | Documento duplicado                | F       | ALTO      | Baja                                    | P1        | Corregido |
+| KRB-03 | Fuerza bruta de PIN                | B       | ALTO      | Media                                   | P1        | Corregido |
+| KRB-04 | Sockets sin revalidación           | A/B     | ALTO      | Media                                   | P1        | Corregido |
+| KRB-05 | Cola offline en celular compartido | A       | ALTO      | Media                                   | P1        | Corregido |
+| KRB-08 | Sin CI, `main` vacía, repo público | J       | ALTO      | Alta                                    | P1        | Pendiente |
+| KRB-09 | Dependencias vulnerables           | J       | ALTO      | Media                                   | P1        | Pendiente |
+| KRB-10 | HTTP en claro                      | A       | ALTO      | Media                                   | P2        | Corregido |
+| KRB-12 | Respaldos                          | H       | ALTO      | Media                                   | P2        | Corregido |
+| KRB-06 | Idempotencia                       | A       | MEDIO     | Baja                                    | P2        | Corregido |
+| KRB-11 | Tokens en localStorage, sin CSP    | B       | MEDIO     | Baja                                    | P3        | Pendiente |
+| KRB-13 | Servidor atado a Electron          | H       | MEDIO     | Media                                   | P2        | Corregido |
+| KRB-14 | Stock negativo                     | E       | MEDIO     | Alta                                    | P3        | Pendiente |
+| KRB-15 | Una caja global                    | C       | BAJO      | Baja                                    | P4        | Diseño    |
+| KRB-16 | `CURRENT_DATE` en rangos           | F       | BAJO      | Baja                                    | P4        | Pendiente |
+| KRB-17 | Puerto 55432 reservado             | J       | INFO      | —                                       | P4        | Pendiente |
 
 ---
 
