@@ -67,6 +67,11 @@ export class EventsService {
     this.server.in(userIds.map((id) => userRoom(id))).disconnectSockets(true);
   }
 
+  /** Cierra todos los sockets (restauración de un respaldo): los clientes se reconectan solos. */
+  disconnectAll(): void {
+    this.server?.disconnectSockets(true);
+  }
+
   /** Usuarios con al menos un equipo conectado ahora (servidor único: salas en memoria). */
   connectedUsers(userIds: readonly string[]): Set<string> {
     const rooms = this.server?.sockets.adapter.rooms;

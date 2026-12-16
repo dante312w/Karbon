@@ -10,6 +10,7 @@ import { isAbsolute, resolve, sep } from 'node:path';
 import { APP_NAME, APP_VERSION } from '../app-info.js';
 import { ApiExceptionFilter } from '../common/errors/api-exception.filter.js';
 import type { EnvironmentVariables } from '../config/env.validation.js';
+import { maintenanceMiddleware, MaintenanceModeService } from '../system/maintenance-mode.js';
 import { httpsOnlyMiddleware, isBlockedByHttpsOnly } from '../system/tls/https-only.js';
 import { TlsService } from '../system/tls/tls.service.js';
 import { buildCorsOptions } from './cors.js';
@@ -27,6 +28,7 @@ export function configureApp(app: NestExpressApplication): void {
   const config = app.get<ConfigService<EnvironmentVariables, true>>(ConfigService);
   const corsOrigins = config.get('CORS_ORIGINS', { infer: true });
   const tls = app.get(TlsService);
+  const maintenance = app.get(MaintenanceModeService);
 
   app.set('trust proxy', false);
   app.use(
@@ -45,6 +47,7 @@ export function configureApp(app: NestExpressApplication): void {
   );
   // Antes que todo lo demás: con el modo solo HTTPS, la red local no llega a la API por HTTP.
   app.use(httpsOnlyMiddleware(tls));
+  app.use(maintenanceMiddleware(maintenance));
   app.use(
     helmet({
       // La PWA y el renderer servidos por este backend cargan sus propios recursos.
@@ -57,7 +60,11 @@ export function configureApp(app: NestExpressApplication): void {
   app.useBodyParser('json', { limit: '1mb' });
   app.enableCors(buildCorsOptions(corsOrigins));
   app.useWebSocketAdapter(
-    new LanSocketIoAdapter(app, corsOrigins, (request) => !isBlockedByHttpsOnly(tls, request)),
+    new LanSocketIoAdapter(
+      app,
+      corsOrigins,
+      (request) => !maintenance.active && !isBlockedByHttpsOnly(tls, request),
+    ),
   );
   app.setGlobalPrefix(API_PREFIX);
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });

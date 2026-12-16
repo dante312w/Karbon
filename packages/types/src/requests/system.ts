@@ -42,6 +42,41 @@ export interface BackupDto {
   reason: 'SCHEDULED' | 'CASH_CLOSE' | 'MANUAL' | 'PRE_RESTORE';
 }
 
+/** Copia cifrada de cada respaldo en una USB o carpeta fuera de los datos del programa. */
+export interface ExternalBackupStatusDto {
+  configured: boolean;
+  directory: string | null;
+  /** La carpeta está en el mismo disco que los datos: no protege si el disco falla. */
+  sameDiskAsData: boolean;
+  lastCopyAt: IsoDateTime | null;
+  /** Último error al copiar (USB desconectada, sin espacio…); `null` si la última copia salió bien. */
+  lastError: string | null;
+}
+
+/** Prueba de restauración: el último respaldo se restaura en una base aparte y se revisa. */
+export interface BackupVerificationDto {
+  checkedAt: IsoDateTime;
+  fileName: string | null;
+  ok: boolean;
+  message: string;
+}
+
+export interface BackupStatusDto {
+  external: ExternalBackupStatusDto;
+  verification: BackupVerificationDto | null;
+}
+
+export interface ConfigureExternalBackupRequest {
+  /** Ruta absoluta de la carpeta (por ejemplo `E:\Respaldos Karbon`). */
+  directory: string;
+  /** Clave para cifrar las copias (mínimo 12 caracteres). Se pide al restaurar en otro equipo. */
+  password: string;
+}
+
+export interface RestoreExternalBackupRequest {
+  password: string;
+}
+
 export interface CertificateInfoDto {
   /** `true` si el servidor atiende HTTPS con la CA local. */
   httpsEnabled: boolean;

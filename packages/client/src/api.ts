@@ -7,6 +7,8 @@ import type {
   AuditLogQuery,
   AuthUser,
   BackupDto,
+  BackupStatusDto,
+  BackupVerificationDto,
   CancelRequest,
   CashMovementDto,
   CashSessionDto,
@@ -15,6 +17,7 @@ import type {
   CertificateInfoDto,
   CloseCashSessionRequest,
   CompleteSetupRequest,
+  ConfigureExternalBackupRequest,
   CreateAreaRequest,
   CreateCashMovementRequest,
   CreateCategoryRequest,
@@ -77,6 +80,7 @@ import type {
   ReceiptDocument,
   ReorderItemsRequest,
   ReorderNoteOptionsRequest,
+  RestoreExternalBackupRequest,
   ReservationDto,
   RestaurantSettingsDto,
   RoleDto,
@@ -138,6 +142,14 @@ export function createApi(http: HttpClient) {
       createBackup: () => http.post<BackupDto>('/backups'),
       restoreBackup: (fileName: string) =>
         http.post<undefined>(`/backups/${encodeURIComponent(fileName)}/restore`),
+      backupStatus: () => http.get<BackupStatusDto>('/backups/status'),
+      configureExternalBackup: (body: ConfigureExternalBackupRequest) =>
+        http.put<BackupStatusDto>('/backups/external', body),
+      disableExternalBackup: () => http.delete<BackupStatusDto>('/backups/external'),
+      externalBackups: () => http.get<BackupDto[]>('/backups/external'),
+      restoreExternalBackup: (fileName: string, body: RestoreExternalBackupRequest) =>
+        http.post<undefined>(`/backups/external/${encodeURIComponent(fileName)}/restore`, body),
+      verifyBackup: () => http.post<BackupVerificationDto>('/backups/verify'),
       auditLogs: (query: AuditLogQuery = {}) =>
         http.get<Paginated<AuditLogDto>>(`/audit-logs${queryString(query)}`),
     },

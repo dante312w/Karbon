@@ -1,7 +1,17 @@
 import { isAbsolute, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DESKTOP_APP_ORIGIN } from '@karbon/types';
-import { app, BrowserWindow, ipcMain, net, protocol, session, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  net,
+  type OpenDialogOptions,
+  protocol,
+  session,
+  shell,
+} from 'electron';
 import {
   type DesktopAppInfo,
   IpcChannel,
@@ -144,6 +154,17 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IpcChannel.SET_AUTO_START, (_event, enabled: boolean) => {
     app.setLoginItemSettings({ openAtLogin: enabled, args: ['--hidden'] });
     return app.getLoginItemSettings().openAtLogin;
+  });
+  ipcMain.handle(IpcChannel.CHOOSE_FOLDER, async (event, title: string) => {
+    const parent = BrowserWindow.fromWebContents(event.sender);
+    const options: OpenDialogOptions = {
+      title,
+      properties: ['openDirectory', 'createDirectory'],
+    };
+    const result = parent
+      ? await dialog.showOpenDialog(parent, options)
+      : await dialog.showOpenDialog(options);
+    return result.canceled ? null : (result.filePaths[0] ?? null);
   });
 }
 
