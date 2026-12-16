@@ -36,7 +36,9 @@ export class PinLoginDto implements PinLoginRequest {
 }
 
 export class RefreshTokenDto implements RefreshTokenRequest {
+  /** Ausente en las apps web: el token llega en la cookie `HttpOnly` (ver refresh-cookie.ts). */
+  @IsOptional()
   @IsString()
   @Length(20, 200)
-  refreshToken!: string;
+  refreshToken?: string;
 }

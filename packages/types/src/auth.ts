@@ -21,12 +21,14 @@ export interface PinLoginRequest {
 }
 
 export interface RefreshTokenRequest {
-  refreshToken: string;
+  /** Se omite en las apps web: el servidor lo lee de la cookie `HttpOnly`. */
+  refreshToken?: string;
 }
 
 export interface AuthTokens {
   accessToken: string;
-  refreshToken: string;
+  /** `null` cuando viaja en la cookie `HttpOnly` (apps web servidas por el backend). */
+  refreshToken: string | null;
   /** Vigencia del access token en segundos. */
   expiresIn: number;
 }

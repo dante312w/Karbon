@@ -30,7 +30,7 @@ const INVALID_CREDENTIALS = (): DomainError =>
     HttpStatus.UNAUTHORIZED,
   );
 
-const INVALID_REFRESH = (): DomainError =>
+export const INVALID_REFRESH = (): DomainError =>
   new DomainError(
     ErrorCode.REFRESH_TOKEN_INVALID,
     'La sesión expiró; ingresa de nuevo',

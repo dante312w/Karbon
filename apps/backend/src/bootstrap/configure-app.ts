@@ -18,6 +18,28 @@ import { LanSocketIoAdapter } from './socket-io.adapter.js';
 
 export const API_PREFIX = 'api';
 export const API_DOCS_PATH = `${API_PREFIX}/docs`;
+
+/**
+ * CSP de la PWA, el KDS y la caja web (KRB-11, ADR 0024). Solo scripts propios: una inyección
+ * de HTML no puede ejecutar código ni enviar datos a otro servidor. Los estilos en línea se
+ * permiten (avisos y documento de impresión); las imágenes del catálogo son data URL. Sin
+ * `upgrade-insecure-requests`: en la red local se puede trabajar por HTTP.
+ */
+export const CLIENT_CSP = {
+  'default-src': ["'self'"],
+  'script-src': ["'self'"],
+  'style-src': ["'self'", "'unsafe-inline'"],
+  'img-src': ["'self'", 'data:', 'blob:'],
+  'font-src': ["'self'", 'data:'],
+  'connect-src': ["'self'", 'ws:', 'wss:'],
+  'worker-src': ["'self'"],
+  'manifest-src': ["'self'"],
+  'frame-src': ["'self'"],
+  'object-src': ["'none'"],
+  'base-uri': ["'self'"],
+  'form-action': ["'self'"],
+  'frame-ancestors': ["'none'"],
+};
 const REQUEST_ID = /^[\w-]{8,64}$/;
 
 /**
@@ -50,8 +72,7 @@ export function configureApp(app: NestExpressApplication): void {
   app.use(maintenanceMiddleware(maintenance));
   app.use(
     helmet({
-      // La PWA y el renderer servidos por este backend cargan sus propios recursos.
-      contentSecurityPolicy: false,
+      contentSecurityPolicy: { useDefaults: false, directives: CLIENT_CSP },
       crossOriginEmbedderPolicy: false,
     }),
   );
@@ -90,6 +111,14 @@ export function configureApp(app: NestExpressApplication): void {
         .setVersion(APP_VERSION)
         .addBearerAuth()
         .build(),
+    );
+    // Swagger UI usa scripts en línea: solo esta página (desactivada en producción) va sin CSP.
+    app.use(
+      `/${API_DOCS_PATH}`,
+      (_request: unknown, response: { removeHeader: (name: string) => void }, next: () => void) => {
+        response.removeHeader('Content-Security-Policy');
+        next();
+      },
     );
     SwaggerModule.setup(API_DOCS_PATH, app, document);
   }
