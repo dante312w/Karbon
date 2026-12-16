@@ -32,6 +32,7 @@ import type { Tx } from '../../prisma/prisma.types.js';
 import { AuditService } from '../audit/audit.service.js';
 import { FloorService } from '../floor/floor.service.js';
 import { LicenseService } from '../license/license.service.js';
+import { StockService } from '../inventory/stock.service.js';
 import { DomainEventsService } from '../realtime/domain-events.service.js';
 import { ConfigCatalogService } from '../settings/catalog-config.service.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -80,6 +81,7 @@ export class OrdersService {
     private readonly domainEvents: DomainEventsService,
     private readonly audit: AuditService,
     private readonly license: LicenseService,
+    private readonly stock: StockService,
   ) {}
 
   // ─── Consultas ──────────────────────────────────────────────────────────────
@@ -243,6 +245,7 @@ export class OrdersService {
           ...(dto.notes === undefined ? {} : { notes: normalizeNotes(dto.notes) }),
         },
       });
+      if (quantity > item.quantity) await this.stock.assertAvailableForSale(tx, [item.productId]);
       if (dto.discount === undefined) return {};
       const previousTotal = decimalToMinor(order.total, currency);
       return {
@@ -908,6 +911,11 @@ export class OrdersService {
       });
       if (options.mergePending) pending.push(created);
     }
+
+    await this.stock.assertAvailableForSale(
+      tx,
+      inputs.map((input) => input.productId),
+    );
 
     if (order.status === OrderStatus.BILL_REQUESTED) {
       // Pedir algo más después de solicitar la cuenta reabre el pedido.

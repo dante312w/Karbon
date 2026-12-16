@@ -40,6 +40,7 @@ export function toSettingsDto(settings: RestaurantSettings): RestaurantSettingsD
     kdsWarningMinutes: settings.kdsWarningMinutes,
     kdsCriticalMinutes: settings.kdsCriticalMinutes,
     staffCallEscalateSeconds: settings.staffCallEscalateSeconds,
+    blockSalesWithoutStock: settings.blockSalesWithoutStock,
     businessMode: settings.businessMode,
     updatedAt: iso(settings.updatedAt),
   };
