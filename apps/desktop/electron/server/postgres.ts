@@ -75,7 +75,9 @@ export class EmbeddedPostgres {
       '--log',
       join(this.paths.logsDir, 'postgres.log'),
       '-o',
-      `-p ${String(this.config.pgPort)} -c listen_addresses=127.0.0.1`,
+      // UTC como en Docker y CI: initdb toma la zona de Windows (hora de Colombia) y la app
+      // espera un servidor en UTC (ADR 0020). La app además fuerza UTC en su conexión.
+      `-p ${String(this.config.pgPort)} -c listen_addresses=127.0.0.1 -c timezone=UTC`,
     ]);
   }
 
