@@ -17,7 +17,7 @@ Requisitos: **Node 24 LTS** (ver `.nvmrc`), npm 10+, Docker Desktop.
 ```bash
 npm install                                   # instala el monorepo y genera el cliente Prisma
 cp apps/backend/.env.example apps/backend/.env
-npm run db:up                                 # PostgreSQL 18 en localhost:55432
+npm run db:up                                 # PostgreSQL 18 en localhost:25432
 npm run db:deploy                             # aplica migraciones
 npm run db:seed                               # datos base + demo
 npm run dev                                   # backend :3000, escritorio (Electron) y PWA :5174
@@ -29,7 +29,7 @@ npm run dev                                   # backend :3000, escritorio (Elect
 | `npm run electron`    | Renderer Vite en `:5173` + proceso principal (tsdown en watch) + ventana de Electron    |
 | `npm run mobile`      | PWA en `http://localhost:5174` y en `http://<IP-LAN>:5174` para probar desde un celular |
 
-> El PostgreSQL de Docker se publica en el puerto **55432** para no chocar con instalaciones nativas de PostgreSQL (que suelen ocupar 5432/5433). Se puede cambiar con `POSTGRES_PORT` en un `.env` de la raíz.
+> El PostgreSQL de Docker se publica en el puerto **25432** para no chocar con instalaciones nativas de PostgreSQL (que suelen ocupar 5432/5433). Se puede cambiar con `POSTGRES_PORT` en un `.env` de la raíz. Antes era 55432, que Windows reserva para Hyper-V en algunos equipos: si tu `apps/backend/.env` dice 55432, cámbialo a 25432 en `DATABASE_URL` y en `TEST_DATABASE_URL` (si la definiste) y vuelve a correr `npm run db:up`.
 
 ### Probar desde un celular en desarrollo
 
@@ -146,7 +146,7 @@ flowchart TB
 - **IP estable**: reservar la IP del PC servidor en el router (DHCP). Las PWAs instaladas quedan ligadas a esa dirección.
 - **Respaldos** (`pg_dump -Fc`): automático a las 03:00, al cerrar caja y manual desde Configuración → Sistema, con retención por motivo en `data/backups`. Con la copia externa activada, cada respaldo se copia cifrado (AES-256-GCM, clave del administrador) a una USB o disco externo. Restaurar pone el servidor en mantenimiento, guarda antes un respaldo "antes de restaurar" y reemplaza la base en una sola transacción. El día 1 de cada mes se prueba restaurar el último respaldo en una base aparte. Detalles en la [ADR 0017](adr/0017-respaldos-externos-cifrados.md).
 - **Mantenimiento**: a las 04:00 se limpian claves de idempotencia (> 2 días) y sesiones vencidas.
-- **Actualizaciones**: instalar la versión nueva encima; las migraciones se aplican al arrancar y los datos se conservan.
+- **Actualizaciones**: instalar la versión nueva encima, fuera del horario de servicio. Los datos se conservan y las migraciones se aplican al arrancar; si hay migraciones pendientes, antes se guarda un respaldo "Antes de actualizar" (se restaura desde Configuración → Sistema). Ver [ADR 0025](adr/0025-actualizaciones-con-instalador.md).
 - **Auditoría**: Configuración → Auditoría muestra anulaciones, descuentos, cierres de caja, cambios de permisos y de configuración.
 
 ### Licencias
@@ -163,6 +163,10 @@ npm run license:issue -w @karbon/backend -- --licensee "La Brasa S.A.S." --plan 
 
 ### Pendiente para distribución comercial
 
-- **Firma de código** (certificado EV/OV) para que Windows SmartScreen no advierta al instalar: configurar `CSC_LINK`/`CSC_KEY_PASSWORD` en el workflow `desktop.yml`.
-- **Actualizaciones automáticas** (electron-updater con un servidor de publicación).
+- **Firma de código**, para que Windows SmartScreen no advierta al instalar. Desde 2023 los certificados de firma vienen en hardware o en la nube (ya no como archivo `.pfx`). Recomendado: **Azure Trusted Signing**, con cuenta de Azure y verificación de la empresa. Ya verificada:
+  1. Crear la cuenta de firma y el perfil de certificado público en Azure.
+  2. Agregar en `apps/desktop/electron-builder.yml`, bajo `win:`, `azureSignOptions` con `publisherName`, `endpoint`, `codeSigningAccountName` y `certificateProfileName`.
+  3. Guardar `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` y `AZURE_CLIENT_SECRET` como secretos del repositorio y pasarlos al paso "Empaquetar instalador" de `.github/workflows/desktop.yml`.
+  - Con un certificado OV/EV en token USB, se firma en un equipo con el token (`signtool`), no en GitHub Actions.
+- **Actualizaciones automáticas**: decididas para después de la firma ([ADR 0025](adr/0025-actualizaciones-con-instalador.md)).
 - **Facturación electrónica DIAN**: implementar un `FiscalProvider` con el proveedor tecnológico elegido.
