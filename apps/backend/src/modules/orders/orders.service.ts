@@ -22,6 +22,7 @@ import {
   OPEN_TICKET_STATUSES,
 } from '@karbon/utils';
 import type { AuthenticatedUser } from '../../common/auth/authenticated-user.js';
+import { markIdempotentWrite } from '../../common/idempotency/idempotency-context.js';
 import { badRequest, conflict, invalid, notFound } from '../../common/errors/domain-error.js';
 import { dateRange, pageArgs, paginated } from '../../common/http/pagination.js';
 import { num } from '../../common/mapping.js';
@@ -148,6 +149,8 @@ export class OrdersService {
     let sentTicketIds: string[] = [];
     const order = await this.prisma.$transaction(
       async (tx) => {
+        // Atómico con el cambio: si confirma, la clave idempotente queda confirmada (KRB-06).
+        await markIdempotentWrite(tx);
         if (dto.customerId) await this.assertCustomer(tx, dto.customerId);
         let tableId: string | null = null;
         if (dto.tableId) {
@@ -809,6 +812,8 @@ export class OrdersService {
   ): Promise<OrderDto> {
     const { order, result } = await this.prisma.$transaction(
       async (tx) => {
+        // Atómico con el cambio: si confirma, la clave idempotente queda confirmada (KRB-06).
+        await markIdempotentWrite(tx);
         const locked = await this.store.lock(tx, orderId, version);
         assertCanManageOrder(user, locked.waiterId);
         const outcome = await change(tx, locked);
