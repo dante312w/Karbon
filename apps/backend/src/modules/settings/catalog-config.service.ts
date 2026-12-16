@@ -150,9 +150,14 @@ export class ConfigCatalogService {
 
   /**
    * Toma el siguiente consecutivo de forma atómica (bloqueo de fila): dos cajas nunca
-   * emiten el mismo número.
+   * emiten el mismo número. La vigencia se compara con la fecha del negocio (`today`, en la zona
+   * de la configuración), no con `CURRENT_DATE`, que en UTC cambia de día a las 7:00 p. m. (KRB-16).
    */
-  async takeNextNumber(tx: Tx, documentType: FiscalDocumentType): Promise<TakenNumber> {
+  async takeNextNumber(
+    tx: Tx,
+    documentType: FiscalDocumentType,
+    today: string,
+  ): Promise<TakenNumber> {
     const rows = await tx.$queryRaw<{ id: string; prefix: string; number: number }[]>`
       UPDATE numbering_ranges
          SET next_number = next_number + 1, updated_at = now()
@@ -161,8 +166,8 @@ export class ConfigCatalogService {
           WHERE document_type = ${documentType}::fiscal_document_type
             AND is_active
             AND next_number <= range_to
-            AND (valid_from IS NULL OR valid_from <= CURRENT_DATE)
-            AND (valid_until IS NULL OR valid_until >= CURRENT_DATE)
+            AND (valid_from IS NULL OR valid_from <= ${today}::date)
+            AND (valid_until IS NULL OR valid_until >= ${today}::date)
           ORDER BY created_at
           LIMIT 1
           FOR UPDATE)

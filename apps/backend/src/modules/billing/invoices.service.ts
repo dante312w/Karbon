@@ -10,6 +10,7 @@ import {
   type TaxBreakdownLine,
 } from '@karbon/types';
 import type { AuthenticatedUser } from '../../common/auth/authenticated-user.js';
+import { businessDate } from '../../common/business-date.js';
 import { conflict, notFound } from '../../common/errors/domain-error.js';
 import { dateRange, pageArgs, paginated } from '../../common/http/pagination.js';
 import { iso, isoOrNull, timestamps } from '../../common/mapping.js';
@@ -94,7 +95,11 @@ export class InvoicesService {
         where: { orderId, documentType, status: { not: InvoiceStatus.VOIDED } },
       });
       if (issued) return issued;
-      const taken = await this.config.takeNextNumber(tx, documentType);
+      const taken = await this.config.takeNextNumber(
+        tx,
+        documentType,
+        businessDate(settings.timezone),
+      );
       const range = await tx.numberingRange.findUniqueOrThrow({ where: { id: taken.rangeId } });
       const issuedAt = new Date();
       const customer = customerId
