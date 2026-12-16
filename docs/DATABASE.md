@@ -4,17 +4,17 @@ PostgreSQL 18 con Prisma 7. Fuente de verdad del esquema: [`apps/backend/prisma/
 
 ## Convenciones
 
-| Tema            | Convención                                                                                                                                                                |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Nombres         | Tablas y columnas en `snake_case` (plural para tablas); modelos Prisma en `PascalCase` con `@@map`/`@map`                                                                 |
-| Identificadores | UUID v7 generados por la aplicación (ordenables por tiempo; permiten crear IDs offline). Consecutivos legibles aparte (`orders.number`)                                   |
-| Dinero          | `DECIMAL(14,2)`. La API lo expone como entero en unidades menores ([ADR 0005](adr/0005-dinero-en-unidades-menores.md))                                                    |
-| Cantidades      | `DECIMAL(14,3)` en la unidad de medida del insumo; costos unitarios `DECIMAL(14,4)`; tarifas `DECIMAL(5,2)` (8.00 = 8 %)                                                  |
-| Fechas          | `TIMESTAMPTZ(3)` en UTC; `DATE` para cumpleaños y vigencias                                                                                                               |
-| Auditoría       | `created_at` y `updated_at` en todas las tablas mutables; `deleted_at` (borrado lógico) en datos maestros                                                                 |
-| Snapshots       | Las líneas de pedido congelan nombre, precio y tarifa del producto al vender                                                                                              |
-| Invariantes     | `CHECK` constraints en SQL dentro de la migración (Prisma no los modela) e índices parciales únicos: una caja abierta y un documento vigente por pedido y tipo (ADR 0019) |
-| Enums           | Tipos `ENUM` nativos de PostgreSQL, idénticos a `@karbon/types` (verificado en compilación)                                                                               |
+| Tema            | Convención                                                                                                                                                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Nombres         | Tablas y columnas en `snake_case` (plural para tablas); modelos Prisma en `PascalCase` con `@@map`/`@map`                                                                                                                                         |
+| Identificadores | UUID v7 generados por la aplicación (ordenables por tiempo; permiten crear IDs offline). Consecutivos legibles aparte (`orders.number`)                                                                                                           |
+| Dinero          | `DECIMAL(14,2)`. La API lo expone como entero en unidades menores ([ADR 0005](adr/0005-dinero-en-unidades-menores.md))                                                                                                                            |
+| Cantidades      | `DECIMAL(14,3)` en la unidad de medida del insumo; costos unitarios `DECIMAL(14,4)`; tarifas `DECIMAL(5,2)` (8.00 = 8 %)                                                                                                                          |
+| Fechas          | `TIMESTAMPTZ(3)` en UTC; `DATE` para cumpleaños y vigencias. La app abre cada sesión con `TimeZone=UTC` y calcula "hoy" con la zona de la configuración (`businessDate`), nunca con `CURRENT_DATE` ([ADR 0020](adr/0020-base-de-datos-en-utc.md)) |
+| Auditoría       | `created_at` y `updated_at` en todas las tablas mutables; `deleted_at` (borrado lógico) en datos maestros                                                                                                                                         |
+| Snapshots       | Las líneas de pedido congelan nombre, precio y tarifa del producto al vender                                                                                                                                                                      |
+| Invariantes     | `CHECK` constraints en SQL dentro de la migración (Prisma no los modela) e índices parciales únicos: una caja abierta y un documento vigente por pedido y tipo (ADR 0019)                                                                         |
+| Enums           | Tipos `ENUM` nativos de PostgreSQL, idénticos a `@karbon/types` (verificado en compilación)                                                                                                                                                       |
 
 ## Diagramas entidad-relación
 
