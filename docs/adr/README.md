@@ -21,5 +21,5 @@ Cada decisión con más de una opción razonable se documenta aquí: contexto, o
 | [0015](0015-notas-de-un-toque-muchos-a-muchos.md) | Notas de un toque muchas a muchas con categorías; excepciones por producto                      | Aceptada                          |
 | [0016](0016-modo-solo-https.md)                   | Modo "solo HTTPS": la red local deja de usar HTTP en claro                                      | Aceptada                          |
 | [0017](0017-respaldos-externos-cifrados.md)       | Respaldos: copia externa cifrada, retención por tipo, restauración en mantenimiento             | Aceptada                          |
-| [0020](0020-base-de-datos-en-utc.md)              | La aplicación trabaja con PostgreSQL en UTC; fechas del negocio con la zona de la configuración | Aceptada                          |
 | [0018](0018-reapertura-automatica.md)             | Reapertura automática de Karbon y vigilancia de la salud del servidor                           | Aceptada                          |
+| [0020](0020-base-de-datos-en-utc.md)              | La aplicación trabaja con PostgreSQL en UTC; fechas del negocio con la zona de la configuración | Aceptada                          |
