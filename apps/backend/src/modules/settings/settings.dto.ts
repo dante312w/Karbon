@@ -79,6 +79,7 @@ export class UpdateSettingsDto implements UpdateSettingsRequest {
   @IsOptional() @IsInt() @Min(2) @Max(480) kdsCriticalMinutes?: number;
   /** 0 = nunca; hasta 10 minutos. */
   @IsOptional() @IsInt() @Min(0) @Max(600) staffCallEscalateSeconds?: number;
+  @IsOptional() @IsBoolean() blockSalesWithoutStock?: boolean;
   @IsOptional() @IsIn(Object.values(BusinessMode)) businessMode?: BusinessMode;
 }
 

@@ -52,6 +52,8 @@ export interface RestaurantSettingsDto {
   kdsCriticalMinutes: number;
   /** Segundos sin respuesta tras los que un llamado a un mesero pasa a todos; 0 = nunca. */
   staffCallEscalateSeconds: number;
+  /** No deja agregar a un pedido productos cuyos insumos no alcanzan (por defecto se permite). */
+  blockSalesWithoutStock: boolean;
   businessMode: BusinessMode;
   updatedAt: IsoDateTime;
 }
