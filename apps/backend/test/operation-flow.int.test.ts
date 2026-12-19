@@ -16,6 +16,7 @@ import type {
 } from '@karbon/types';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { businessDate } from '../src/common/business-date.js';
 import {
   type ApiClient,
   EventProbe,
@@ -30,6 +31,8 @@ import {
  * mesero → cocina/barra → caja → inventario → facturación → cierre → reportes → modo bar.
  */
 describe('Operación de un turno (integración)', () => {
+  /** Inicio del turno de prueba: las ventas pueden quedar en el día anterior al de los reportes. */
+  const startedAt = new Date();
   let harness: Harness;
   let admin: ApiClient;
   let waiter: ApiClient;
@@ -767,7 +770,12 @@ describe('Operación de un turno (integración)', () => {
     });
 
     it('el tablero de reportes refleja las ventas del día', async () => {
-      const dashboard = (await admin.get('/reports/dashboard').expect(200)).body as DashboardDto;
+      // Si el turno de prueba cruza la medianoche del negocio, "hoy" ya no tiene sus ventas
+      // (pasó en el CI a las 05:00 UTC): se consulta desde el día en que empezó.
+      const { timezone } = (await admin.get('/settings').expect(200)).body as { timezone: string };
+      const range = `from=${businessDate(timezone, startedAt)}&to=${businessDate(timezone)}`;
+      const dashboard = (await admin.get(`/reports/dashboard?${range}`).expect(200))
+        .body as DashboardDto;
       expect(dashboard.ordersCount).toBeGreaterThanOrEqual(1);
       expect(dashboard.salesTotal).toBeGreaterThanOrEqual(order.total);
       expect(dashboard.topProducts.some((row) => row.name === 'Hamburguesa clásica')).toBe(true);

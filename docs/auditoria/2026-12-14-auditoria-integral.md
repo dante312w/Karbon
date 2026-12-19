@@ -101,7 +101,7 @@ sequenceDiagram
 
 **F. Facturación y cumplimiento.** Consecutivo con `UPDATE … FOR UPDATE` dentro de la transacción: si falla, se revierte y no deja huecos; rango agotado o vencido → `NUMBERING_RANGE_EXHAUSTED`. Índice único `(prefix, number)`. **Doble emisión simultánea** generaba dos documentos (corregido). La vigencia usa `CURRENT_DATE` de la sesión de Postgres (`catalog-config.service.ts:164-165`), no la zona del negocio. Proveedor electrónico: solo `LocalFiscalProvider`; `ELECTRONIC_INVOICE` no tiene proveedor. Ver §5, F-DIAN.
 
-**G. Base de datos.** `CHECK` de montos no negativos y pagos positivos, claves foráneas, índices parciales (caja abierta única), `deleted_at` y `branch_id` en las tablas principales, migraciones nuevas con `down.sql` probadas por `migrations-reversible.int.test.ts`. `contracts.check.ts` compara enums. Limpieza nocturna de claves de idempotencia (>2 días) y refresh tokens vencidos (>7 días). Falta índice único `invoices(order_id, document_type)` para documentos no anulados (mitigado por código en esta rama).
+**G. Base de datos.** `CHECK` de montos no negativos y pagos positivos, claves foráneas, índices parciales (caja abierta única), `deleted_at` y `branch_id` en las tablas principales, migraciones nuevas con `down.sql` probadas por `migrations-reversible.int.test.ts`. `contracts.check.ts` compara enums. Limpieza nocturna de claves de idempotencia (>2 días) y refresh tokens vencidos (>7 días). Falta índice único `invoices(order_id, document_type)` para documentos no anulados (mitigado por código en esta rama; agregado después en la rama `feature/documento-unico-por-pedido`, ADR 0019).
 
 **H. Escritorio y operación.** `contextIsolation`, `sandbox`, `nodeIntegration: false`, `webSecurity`, protocolo `app://karbon` con protección contra path traversal (`main.ts:53-63`), apertura de enlaces externos controlada, instancia única, inicio con Windows opcional. Secretos generados por instalación con `randomBytes` y archivo `0600` (`config.ts:70-73`). Backend reiniciado automáticamente hasta 5 veces por minuto. Pendiente: firma de código (requiere el certificado, ver `DEPLOYMENT.md`). Actualización: con instalador y respaldo automático antes de migrar ([ADR 0025](../adr/0025-actualizaciones-con-instalador.md)). H-10 y H-11 corregidos (KRB-12, KRB-13).
 
@@ -150,6 +150,7 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 - **Evidencia:** prueba automática (dos `POST /orders/:id/invoices` en paralelo → dos documentos, dos consecutivos).
 - **Riesgo:** legal (consecutivos consumidos, dos documentos para una venta), contable.
 - **Solución:** `FOR UPDATE` del pedido y nueva verificación dentro de la transacción. Recomendado además: índice único parcial `invoices(order_id, document_type) WHERE status <> 'VOIDED'` (requiere migración).
+- **Índice agregado** (rama `feature/documento-unico-por-pedido`): migración `20261216120000_invoice_single_active_document`, que anula con auditoría los duplicados que ya existan. Ver [ADR 0019](../adr/0019-documento-unico-por-pedido.md).
 
 ### KRB-03 · Fuerza bruta del PIN (H-06) — ALTO — Corregido
 
@@ -168,11 +169,11 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 - **Descripción:** las entradas no tenían dueño: si otro mesero entraba en el celular, se reenviaban con su sesión; la clave de idempotencia es por usuario, así que un `addItems` que sí llegó la primera vez se duplicaba, y el pedido quedaba a nombre de otro. Un 401 (token vencido), un 409 `IDEMPOTENCY_IN_PROGRESS` o un 429 dejaban el pedido "fallido" para siempre; un 5xx no detenía el reenvío y rompía el orden.
 - **Solución:** `userId` en cada entrada; cada mesero ve y reenvía solo lo suyo; 401/429/5xx/en curso detienen el reenvío sin marcar fallo. Pruebas unitarias nuevas (7/7).
 
-### KRB-06 · Idempotencia que podía duplicar (H-02) — MEDIO — Corregido en parte
+### KRB-06 · Idempotencia que podía duplicar (H-02) — MEDIO — Corregido (rama `fix/idempotencia-transaccional`)
 
 - **Dónde:** `common/idempotency/idempotency.interceptor.ts:49-63, 87-92`.
 - **Solución:** guardar la respuesta ya no libera la clave si falla; una clave "en curso" de más de 2 min se reclama de forma atómica (antes bloqueaba 2 días); `@Idempotent` en movimientos de caja y gastos, y el escritorio envía clave en esos diálogos.
-- **Pendiente:** registrar la clave dentro de la misma transacción de negocio (cambio de diseño).
+- **Corrección final:** la operación marca su clave (`committed_at`) dentro de su propia transacción; un reintento de una operación ya confirmada recibe `IDEMPOTENCY_ALREADY_APPLIED` y nunca se repite. Ver [ADR 0022](../adr/0022-idempotencia-transaccional.md).
 
 ### KRB-07 · Cumplimiento DIAN: tiquete POS no electrónico — CRÍTICO (legal) — Pendiente
 
@@ -213,39 +214,48 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 - **Solución:** reabrir automáticamente la app al morir (tarea programada o servicio de Windows) o separar el backend como servicio; mientras tanto, documentar que la app debe quedar en la bandeja y activar "Iniciar con Windows".
 - **Corrección:** tarea programada "vigilante" por usuario que reabre Karbon en menos de un minuto y respeta "Salir"; además, el backend ya no se rinde tras 5 caídas, se vigila `/health` (PostgreSQL caído o backend colgado) y un arranque fallido se reintenta. El servicio de Windows queda como mejora futura. Ver [ADR 0018](../adr/0018-reapertura-automatica.md).
 
-### KRB-14 · Stock negativo sin política documentada (H-08) — MEDIO — Pendiente
+### KRB-14 · Stock negativo sin política documentada (H-08) — MEDIO — Corregido (rama `feature/politica-stock-negativo`)
 
 - **Solución:** documentar la política en `DATABASE.md`/`MANUAL.md`, marcar en el kardex las ventas que dejaron saldo negativo y ofrecer en Configuración la opción de bloquear la venta sin existencias.
+- **Corrección:** las tres partes; lo disponible descuenta lo que ya piden los pedidos abiertos. Ver [ADR 0021](../adr/0021-politica-stock-negativo.md).
 
 ### KRB-15 · Una caja para varios puntos de cobro (H-09) — BAJO — Decisión de diseño
 
 - Funciona para un local con un cajón. Con dos cajeros el arqueo no separa responsabilidades. Recomendado antes de multi-caja: caja por terminal con índice único por terminal.
 
-### KRB-16 · Vigencia del rango con `CURRENT_DATE` de Postgres — BAJO — Pendiente
+### KRB-16 · Vigencia del rango con `CURRENT_DATE` de Postgres — BAJO — Corregido (rama `fix/zona-horaria-postgres`)
 
 - `catalog-config.service.ts:164-165`. Si el Postgres embebido no está en `America/Bogota`, el rango vence o empieza a las 7:00 p. m. del día anterior. Usar la fecha del negocio calculada con la zona de la configuración.
+- **Corrección:** `takeNextNumber` recibe la fecha del negocio (`businessDate` con la zona de la configuración). Ver [ADR 0020](../adr/0020-base-de-datos-en-utc.md).
 
 ### KRB-17 · Puerto de desarrollo en rango reservado por Windows — INFORMATIVO — Corregido (rama `chore/pendientes-salida-produccion`)
 
 - `docker-compose.yml` expone `55432`, dentro de un rango excluido por Hyper-V en este PC. Elegir un puerto fuera de los rangos de `netsh interface ipv4 show excludedportrange protocol=tcp` (por ejemplo `25432`).
 - **Corrección:** el PostgreSQL de desarrollo y las pruebas usan `25432` (fuera de los rangos reservados en este PC).
 
+### KRB-18 · Fechas corridas 5 horas con PostgreSQL fuera de UTC — ALTO — Corregido (rama `fix/zona-horaria-postgres`)
+
+- **Encontrado** el 15-12-2026, después de esta auditoría, al correr las pruebas de integración contra un PostgreSQL creado con `initdb` en un PC en Colombia.
+- **Descripción:** el adaptador `@prisma/adapter-pg` envía las fechas sin zona horaria y PostgreSQL las interpreta en la zona de la sesión. El PostgreSQL embebido del instalador toma la zona de Windows (`America/Bogota`), así que cada fecha escrita por la app quedaba 5 horas adelantada. CI y Docker no lo mostraban porque corren en UTC.
+- **Consecuencia:** en el PC de caja, los reportes del día contaban como de mañana las ventas desde las 7:00 p. m. y las horas de pedidos, caja y auditoría se veían corridas.
+- **Corrección:** sesión `TimeZone=UTC` en toda conexión de la app, PostgreSQL embebido con `timezone=UTC` y pruebas de integración con la base en `America/Bogota`. Ver [ADR 0020](../adr/0020-base-de-datos-en-utc.md).
+
 ---
 
 ## 6. Decisiones de diseño (ADR)
 
-| ADR                                  | Riesgo que asume                                                                         | ¿Mantener?                                                         |
-| ------------------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| 0002 Instalador único                | El PC de caja es punto único de falla (H-11)                                             | Sí; agregar reinicio automático y respaldo externo.                |
-| 0003 CA local + HTTP de respaldo     | Credenciales en claro por HTTP (H-05)                                                    | Sí, pero con modo "solo HTTPS" una vez instalada la CA.            |
-| 0005 Dinero en unidades menores      | Ninguno relevante; bien aplicado                                                         | Sí.                                                                |
-| 0006 UUID v7 y multisucursal         | `branch_id` sin uso aún; mínimo                                                          | Sí.                                                                |
-| 0007 Comandas y cuenta dividida      | Cubierto por pruebas                                                                     | Sí.                                                                |
-| 0010 Licencias Ed25519 sin conexión  | Reloj del PC manipulable para extender la licencia (no hay referencia de tiempo externa) | Sí; registrar la última fecha vista y rechazar retrocesos grandes. |
-| 0011 Servidor embebido supervisado   | `watchParent` apaga la LAN si muere Electron                                             | Sí, con el vigilante de la ADR 0018.                               |
-| 0012–0015                            | Sin riesgos de integridad encontrados                                                    | Sí.                                                                |
-| Una caja global (DATABASE.md)        | H-09                                                                                     | Sí para un local; revisar para multi-caja.                         |
-| Stock negativo permitido (implícito) | Costos y alertas engañosos                                                               | Documentar y hacer configurable.                                   |
+| ADR                                  | Riesgo que asume                                                                         | ¿Mantener?                                                                                                                                     |
+| ------------------------------------ | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0002 Instalador único                | El PC de caja es punto único de falla (H-11)                                             | Sí; agregar reinicio automático y respaldo externo.                                                                                            |
+| 0003 CA local + HTTP de respaldo     | Credenciales en claro por HTTP (H-05)                                                    | Sí, pero con modo "solo HTTPS" una vez instalada la CA.                                                                                        |
+| 0005 Dinero en unidades menores      | Ninguno relevante; bien aplicado                                                         | Sí.                                                                                                                                            |
+| 0006 UUID v7 y multisucursal         | `branch_id` sin uso aún; mínimo                                                          | Sí.                                                                                                                                            |
+| 0007 Comandas y cuenta dividida      | Cubierto por pruebas                                                                     | Sí.                                                                                                                                            |
+| 0010 Licencias Ed25519 sin conexión  | Reloj del PC manipulable para extender la licencia (no hay referencia de tiempo externa) | Sí; corregido: la licencia usa la fecha más reciente vista y avisa si el reloj se atrasa ([ADR 0023](../adr/0023-licencia-reloj-atrasado.md)). |
+| 0011 Servidor embebido supervisado   | `watchParent` apaga la LAN si muere Electron                                             | Sí, con el vigilante de la ADR 0018.                                                                                                           |
+| 0012–0015                            | Sin riesgos de integridad encontrados                                                    | Sí.                                                                                                                                            |
+| Una caja global (DATABASE.md)        | H-09                                                                                     | Sí para un local; revisar para multi-caja.                                                                                                     |
+| Stock negativo permitido (implícito) | Costos y alertas engañosos                                                               | Documentar y hacer configurable.                                                                                                               |
 
 ---
 
@@ -310,7 +320,7 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 | 15  | Impresora apagada                          | Efecto secundario que no revierte la operación                   | Inspección (no probado)               |
 | 16  | Restaurar con meseros conectados           | Permitido, sin protección                                        | Inspección                            |
 | 17  | Unir mesas, cobrar parte, separar          | Sí                                                               | `table-merge.int.test.ts`             |
-| 18  | Licencia vencida / reloj                   | Depende del reloj local                                          | Inspección                            |
+| 18  | Licencia vencida / reloj                   | Atrasar el reloj no alarga la licencia (ADR 0023)                | Integración (`license-clock`)         |
 
 ---
 

@@ -30,6 +30,15 @@ export async function recreateDatabase(databaseUrl: string): Promise<void> {
   await client.end();
 }
 
+/** Zona horaria por defecto de las sesiones nuevas de esa base (`ALTER DATABASE … SET timezone`). */
+export async function setDatabaseTimezone(databaseUrl: string, timezone: string): Promise<void> {
+  const database = new URL(databaseUrl).pathname.replace(/^\//, '');
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  await client.query(`ALTER DATABASE "${database}" SET timezone = '${timezone}'`);
+  await client.end();
+}
+
 /** Ejecuta un comando del backend (migraciones, seed) contra la base indicada. */
 export function runInBackend(
   command: string,

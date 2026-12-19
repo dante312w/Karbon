@@ -153,6 +153,7 @@ function IdentitySection({ settings }: { settings: RestaurantSettingsDto }) {
     receiptFooter: settings.receiptFooter ?? '',
   });
   const [pricesIncludeTax, setPricesIncludeTax] = useState(settings.pricesIncludeTax);
+  const [blockWithoutStock, setBlockWithoutStock] = useState(settings.blockSalesWithoutStock);
   const [tipEnabled, setTipEnabled] = useState(settings.tipEnabled);
   const [tipPercent, setTipPercent] = useState(String(settings.tipPercent));
   const [maxDiscount, setMaxDiscount] = useState(String(settings.maxDiscountPercent));
@@ -209,6 +210,7 @@ function IdentitySection({ settings }: { settings: RestaurantSettingsDto }) {
                 receiptHeader: optional(form.receiptHeader),
                 receiptFooter: optional(form.receiptFooter),
                 pricesIncludeTax,
+                blockSalesWithoutStock: blockWithoutStock,
                 tipEnabled,
                 tipPercent: Number(tipPercent) || 0,
                 maxDiscountPercent: Math.min(100, Math.max(0, Number(maxDiscount) || 0)),
@@ -343,6 +345,11 @@ function IdentitySection({ settings }: { settings: RestaurantSettingsDto }) {
           checked={pricesIncludeTax}
           onCheckedChange={setPricesIncludeTax}
           label="Los precios incluyen impuestos"
+        />
+        <Switch
+          checked={blockWithoutStock}
+          onCheckedChange={setBlockWithoutStock}
+          label="No vender productos sin inventario suficiente (si está apagado, se vende y el kardex queda en negativo)"
         />
         <div className="flex items-end gap-3">
           <Switch checked={tipEnabled} onCheckedChange={setTipEnabled} label="Propina sugerida" />

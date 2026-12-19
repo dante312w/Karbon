@@ -1,6 +1,6 @@
 import { queryKeys, useApi, useSettings } from '@karbon/client';
 import { type InventoryMovementDto, InventoryMovementType, type MeasureUnit } from '@karbon/types';
-import { type Column, DataTable, EmptyState, Pagination, Select, Spinner } from '@karbon/ui';
+import { Badge, type Column, DataTable, EmptyState, Pagination, Select, Spinner } from '@karbon/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { HistoryIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -79,7 +79,18 @@ export function MovementsTable({
       key: 'balance',
       header: 'Saldo',
       align: 'right',
-      cell: (movement) => `${formatQuantity(movement.balanceAfter)} ${unitOf(movement)}`,
+      // Una venta que dejó el saldo en negativo se marca (KRB-14): el costo y las alertas de
+      // ese insumo no son confiables hasta registrar la compra o un ajuste.
+      cell: (movement) => (
+        <span className="inline-flex items-center gap-2">
+          {movement.balanceAfter < 0 && movement.type === InventoryMovementType.SALE ? (
+            <Badge variant="destructive">Vendido sin existencias</Badge>
+          ) : null}
+          <span className={movement.balanceAfter < 0 ? 'text-destructive' : undefined}>
+            {formatQuantity(movement.balanceAfter)} {unitOf(movement)}
+          </span>
+        </span>
+      ),
     },
     {
       key: 'cost',

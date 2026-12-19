@@ -22,6 +22,7 @@ import {
   OPEN_TICKET_STATUSES,
 } from '@karbon/utils';
 import type { AuthenticatedUser } from '../../common/auth/authenticated-user.js';
+import { markIdempotentWrite } from '../../common/idempotency/idempotency-context.js';
 import { badRequest, conflict, invalid, notFound } from '../../common/errors/domain-error.js';
 import { dateRange, pageArgs, paginated } from '../../common/http/pagination.js';
 import { num } from '../../common/mapping.js';
@@ -32,6 +33,7 @@ import type { Tx } from '../../prisma/prisma.types.js';
 import { AuditService } from '../audit/audit.service.js';
 import { FloorService } from '../floor/floor.service.js';
 import { LicenseService } from '../license/license.service.js';
+import { StockService } from '../inventory/stock.service.js';
 import { DomainEventsService } from '../realtime/domain-events.service.js';
 import { ConfigCatalogService } from '../settings/catalog-config.service.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -80,6 +82,7 @@ export class OrdersService {
     private readonly domainEvents: DomainEventsService,
     private readonly audit: AuditService,
     private readonly license: LicenseService,
+    private readonly stock: StockService,
   ) {}
 
   // ─── Consultas ──────────────────────────────────────────────────────────────
@@ -148,6 +151,8 @@ export class OrdersService {
     let sentTicketIds: string[] = [];
     const order = await this.prisma.$transaction(
       async (tx) => {
+        // Atómico con el cambio: si confirma, la clave idempotente queda confirmada (KRB-06).
+        await markIdempotentWrite(tx);
         if (dto.customerId) await this.assertCustomer(tx, dto.customerId);
         let tableId: string | null = null;
         if (dto.tableId) {
@@ -243,6 +248,7 @@ export class OrdersService {
           ...(dto.notes === undefined ? {} : { notes: normalizeNotes(dto.notes) }),
         },
       });
+      if (quantity > item.quantity) await this.stock.assertAvailableForSale(tx, [item.productId]);
       if (dto.discount === undefined) return {};
       const previousTotal = decimalToMinor(order.total, currency);
       return {
@@ -809,6 +815,8 @@ export class OrdersService {
   ): Promise<OrderDto> {
     const { order, result } = await this.prisma.$transaction(
       async (tx) => {
+        // Atómico con el cambio: si confirma, la clave idempotente queda confirmada (KRB-06).
+        await markIdempotentWrite(tx);
         const locked = await this.store.lock(tx, orderId, version);
         assertCanManageOrder(user, locked.waiterId);
         const outcome = await change(tx, locked);
@@ -908,6 +916,11 @@ export class OrdersService {
       });
       if (options.mergePending) pending.push(created);
     }
+
+    await this.stock.assertAvailableForSale(
+      tx,
+      inputs.map((input) => input.productId),
+    );
 
     if (order.status === OrderStatus.BILL_REQUESTED) {
       // Pedir algo más después de solicitar la cuenta reabre el pedido.

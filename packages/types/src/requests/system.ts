@@ -29,6 +29,11 @@ export interface LicenseStatusDto {
   expiresAt: IsoDateTime | null;
   /** Días de prueba restantes cuando no hay licencia. */
   trialDaysLeft: number | null;
+  /**
+   * El reloj del equipo está más de un día detrás de la hora más reciente que vio el servidor.
+   * La licencia se sigue calculando con esa hora: atrasar el reloj no devuelve días.
+   */
+  clockBehind: boolean;
 }
 
 export interface ActivateLicenseRequest {
