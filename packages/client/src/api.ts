@@ -158,8 +158,8 @@ export function createApi(http: HttpClient) {
       pinLogin: (body: PinLoginRequest) =>
         http.post<LoginResponse>('/auth/pin-login', body, PUBLIC),
       pinUsers: () => http.get<PinUserOption[]>('/auth/pin-users', PUBLIC),
-      logout: (refreshToken: string) =>
-        http.post<undefined>('/auth/logout', { refreshToken }, PUBLIC),
+      logout: (refreshToken: string | null) =>
+        http.post<undefined>('/auth/logout', refreshToken ? { refreshToken } : {}, PUBLIC),
       me: () => http.get<AuthUser>('/auth/me'),
     },
     settings: {

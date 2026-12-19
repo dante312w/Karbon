@@ -7,19 +7,19 @@
 
 ## Convenciones
 
-| Tema          | Regla                                                                                                                                                                                                 |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Base          | `/api/v1` (versionado por URI)                                                                                                                                                                        |
-| Formato       | JSON UTF-8. Campos en `camelCase`                                                                                                                                                                     |
-| Autenticación | `Authorization: Bearer <accessToken>` (JWT, 15 min). Renovación con refresh token rotativo (`POST /auth/refresh`)                                                                                     |
-| Dinero        | Enteros en **unidades menores** (`MinorUnits`): `$25.000 COP` → `2500000` ([ADR 0005](adr/0005-dinero-en-unidades-menores.md))                                                                        |
-| Fechas        | ISO 8601 en UTC (`2026-09-25T18:30:00.000Z`)                                                                                                                                                          |
-| Paginación    | `?page=1&pageSize=50&search=texto` (máx. 200) → `{ items, total, page, pageSize }`                                                                                                                    |
-| Rangos        | `?from=&to=` (ISO, inclusivos) en pedidos, facturas, gastos, kardex y auditoría                                                                                                                       |
-| Idempotencia  | Crear pedidos, agregar ítems, enviar a preparación y cobrar aceptan `Idempotency-Key`: reintentar con la misma clave devuelve la misma respuesta sin duplicar, aun si el servidor se reinició a mitad |
-| Concurrencia  | Las modificaciones de pedidos envían `version`; si no coincide → `409 ORDER_VERSION_CONFLICT`                                                                                                         |
-| Validación    | Campos no declarados en el DTO se rechazan (`400 VALIDATION_FAILED`)                                                                                                                                  |
-| Límite de uso | 600 solicitudes/min por IP; 10/min en login, PIN, refresh y asistente de instalación (`429 RATE_LIMITED`)                                                                                             |
+| Tema          | Regla                                                                                                                                                                                                                                        |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Base          | `/api/v1` (versionado por URI)                                                                                                                                                                                                               |
+| Formato       | JSON UTF-8. Campos en `camelCase`                                                                                                                                                                                                            |
+| Autenticación | `Authorization: Bearer <accessToken>` (JWT, 15 min). Renovación con refresh token rotativo (`POST /auth/refresh`); las apps web lo reciben en cookie `HttpOnly` con `X-Karbon-Session: cookie` ([ADR 0024](adr/0024-sesion-segura-y-csp.md)) |
+| Dinero        | Enteros en **unidades menores** (`MinorUnits`): `$25.000 COP` → `2500000` ([ADR 0005](adr/0005-dinero-en-unidades-menores.md))                                                                                                               |
+| Fechas        | ISO 8601 en UTC (`2026-09-25T18:30:00.000Z`)                                                                                                                                                                                                 |
+| Paginación    | `?page=1&pageSize=50&search=texto` (máx. 200) → `{ items, total, page, pageSize }`                                                                                                                                                           |
+| Rangos        | `?from=&to=` (ISO, inclusivos) en pedidos, facturas, gastos, kardex y auditoría                                                                                                                                                              |
+| Idempotencia  | Crear pedidos, agregar ítems, enviar a preparación y cobrar aceptan `Idempotency-Key`: reintentar con la misma clave devuelve la misma respuesta sin duplicar, aun si el servidor se reinició a mitad                                        |
+| Concurrencia  | Las modificaciones de pedidos envían `version`; si no coincide → `409 ORDER_VERSION_CONFLICT`                                                                                                                                                |
+| Validación    | Campos no declarados en el DTO se rechazan (`400 VALIDATION_FAILED`)                                                                                                                                                                         |
+| Límite de uso | 600 solicitudes/min por IP; 10/min en login, PIN, refresh y asistente de instalación (`429 RATE_LIMITED`)                                                                                                                                    |
 
 ### Errores
 
