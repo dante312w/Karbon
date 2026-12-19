@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 
 const TEST_DATABASE_URL =
-  process.env.TEST_DATABASE_URL ?? 'postgresql://karbon:karbon@localhost:55432/karbon_test';
+  process.env.TEST_DATABASE_URL ?? 'postgresql://karbon:karbon@localhost:25432/karbon_test';
 
 /** Pruebas de integración contra PostgreSQL real (`npm run test:int`). */
 export default defineConfig({

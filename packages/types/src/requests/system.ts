@@ -44,7 +44,7 @@ export interface BackupDto {
   fileName: string;
   sizeBytes: number;
   createdAt: IsoDateTime;
-  reason: 'SCHEDULED' | 'CASH_CLOSE' | 'MANUAL' | 'PRE_RESTORE';
+  reason: 'SCHEDULED' | 'CASH_CLOSE' | 'MANUAL' | 'PRE_RESTORE' | 'PRE_UPDATE';
 }
 
 /** Copia cifrada de cada respaldo en una USB o carpeta fuera de los datos del programa. */

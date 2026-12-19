@@ -17,7 +17,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-karbon}
       TZ: UTC
     ports:
-      - '${POSTGRES_PORT:-55432}:5432'
+      - '${POSTGRES_PORT:-25432}:5432'
     # PostgreSQL 18 guarda los datos en un subdirectorio versionado de /var/lib/postgresql.
     volumes:
       - postgres-data:/var/lib/postgresql

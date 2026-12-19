@@ -103,7 +103,7 @@ sequenceDiagram
 
 **G. Base de datos.** `CHECK` de montos no negativos y pagos positivos, claves foráneas, índices parciales (caja abierta única), `deleted_at` y `branch_id` en las tablas principales, migraciones nuevas con `down.sql` probadas por `migrations-reversible.int.test.ts`. `contracts.check.ts` compara enums. Limpieza nocturna de claves de idempotencia (>2 días) y refresh tokens vencidos (>7 días). Falta índice único `invoices(order_id, document_type)` para documentos no anulados (mitigado por código en esta rama; agregado después en la rama `feature/documento-unico-por-pedido`, ADR 0019).
 
-**H. Escritorio y operación.** `contextIsolation`, `sandbox`, `nodeIntegration: false`, `webSecurity`, protocolo `app://karbon` con protección contra path traversal (`main.ts:53-63`), apertura de enlaces externos controlada, instancia única, inicio con Windows opcional. Secretos generados por instalación con `randomBytes` y archivo `0600` (`config.ts:70-73`). Backend reiniciado automáticamente hasta 5 veces por minuto. Pendiente: firma de código, actualización automática, H-10, H-11.
+**H. Escritorio y operación.** `contextIsolation`, `sandbox`, `nodeIntegration: false`, `webSecurity`, protocolo `app://karbon` con protección contra path traversal (`main.ts:53-63`), apertura de enlaces externos controlada, instancia única, inicio con Windows opcional. Secretos generados por instalación con `randomBytes` y archivo `0600` (`config.ts:70-73`). Backend reiniciado automáticamente hasta 5 veces por minuto. Pendiente: firma de código (requiere el certificado, ver `DEPLOYMENT.md`). Actualización: con instalador y respaldo automático antes de migrar ([ADR 0025](../adr/0025-actualizaciones-con-instalador.md)). H-10 y H-11 corregidos (KRB-12, KRB-13).
 
 **I. Reportes y localización.** Cortes del día con `AT TIME ZONE` de la configuración (`reports.module.ts:67-101`). Moneda con tabla ISO 4217 explícita. Los reportes de caja salen de pagos `COMPLETED`, por lo que antes de la corrección de H-01 podían discrepar del arqueo guardado.
 
@@ -182,12 +182,13 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 - **Consecuencia:** un negocio obligado a facturar que use Karbon no cumpliría; Karbon tampoco controla el tope de 5 UVT por tiquete.
 - **Solución:** integrar un proveedor tecnológico autorizado por la DIAN mediante `FiscalProvider` (la arquitectura ya lo prevé), contingencia sin internet (transmisión diferida, art. 37), y validar el tope de 5 UVT para el tiquete no electrónico.
 
-### KRB-08 · Flujo de entrega sin CI, `main` vacía, repo público (H-12) — ALTO — Pendiente (configuración de GitHub)
+### KRB-08 · Flujo de entrega sin CI, `main` vacía, repo público (H-12) — ALTO — Corregido en parte (falta configuración de GitHub)
 
 - **Evidencia:** §0 (API de GitHub).
 - **Solución:** revisar por qué Actions no registra workflows (probable: la rama por defecto `main` no tiene `.github/`), fusionar develop→main con CI en verde, proteger `main` y `develop`, volver privado el repositorio o sacar `Propuesta/` y verificar el historial.
+- **Avance:** CI, Desktop y Dependabot activos y en verde (#26, #28); `main` ya tiene develop (#27). **Falta (decisión del dueño del repositorio):** proteger `main` y `develop`, y volver privado el repositorio o sacar `Propuesta/` (propuesta comercial y capturas).
 
-### KRB-09 · Dependencias vulnerables en producción — ALTO — Pendiente
+### KRB-09 · Dependencias vulnerables en producción — ALTO — Corregido (#10)
 
 - `npm audit --omit=dev`: 1 crítica, 11 altas, 2 moderadas, todas con arreglo disponible. Dependabot inactivo (§0). Requiere `npm audit fix` / actualizar y volver a correr toda la batería (no se instalaron dependencias en esta auditoría).
 
@@ -227,9 +228,10 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 - `catalog-config.service.ts:164-165`. Si el Postgres embebido no está en `America/Bogota`, el rango vence o empieza a las 7:00 p. m. del día anterior. Usar la fecha del negocio calculada con la zona de la configuración.
 - **Corrección:** `takeNextNumber` recibe la fecha del negocio (`businessDate` con la zona de la configuración). Ver [ADR 0020](../adr/0020-base-de-datos-en-utc.md).
 
-### KRB-17 · Puerto de desarrollo en rango reservado por Windows — INFORMATIVO
+### KRB-17 · Puerto de desarrollo en rango reservado por Windows — INFORMATIVO — Corregido (rama `chore/pendientes-salida-produccion`)
 
 - `docker-compose.yml` expone `55432`, dentro de un rango excluido por Hyper-V en este PC. Elegir un puerto fuera de los rangos de `netsh interface ipv4 show excludedportrange protocol=tcp` (por ejemplo `25432`).
+- **Corrección:** el PostgreSQL de desarrollo y las pruebas usan `25432` (fuera de los rangos reservados en este PC).
 
 ### KRB-18 · Fechas corridas 5 horas con PostgreSQL fuera de UTC — ALTO — Corregido (rama `fix/zona-horaria-postgres`)
 
@@ -259,25 +261,25 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 
 ## 7. Matriz de riesgos
 
-| ID     | Problema                           | Dominio | Severidad | Probabilidad                            | Prioridad | Estado    |
-| ------ | ---------------------------------- | ------- | --------- | --------------------------------------- | --------- | --------- |
-| KRB-01 | Pagos fuera del arqueo             | C       | CRÍTICO   | Media (cada cierre con cobros en curso) | P1        | Corregido |
-| KRB-07 | Tiquete POS no electrónico (DIAN)  | F       | CRÍTICO   | Alta                                    | P1        | Pendiente |
-| KRB-02 | Documento duplicado                | F       | ALTO      | Baja                                    | P1        | Corregido |
-| KRB-03 | Fuerza bruta de PIN                | B       | ALTO      | Media                                   | P1        | Corregido |
-| KRB-04 | Sockets sin revalidación           | A/B     | ALTO      | Media                                   | P1        | Corregido |
-| KRB-05 | Cola offline en celular compartido | A       | ALTO      | Media                                   | P1        | Corregido |
-| KRB-08 | Sin CI, `main` vacía, repo público | J       | ALTO      | Alta                                    | P1        | Pendiente |
-| KRB-09 | Dependencias vulnerables           | J       | ALTO      | Media                                   | P1        | Pendiente |
-| KRB-10 | HTTP en claro                      | A       | ALTO      | Media                                   | P2        | Corregido |
-| KRB-12 | Respaldos                          | H       | ALTO      | Media                                   | P2        | Corregido |
-| KRB-06 | Idempotencia                       | A       | MEDIO     | Baja                                    | P2        | Corregido |
-| KRB-11 | Tokens en localStorage, sin CSP    | B       | MEDIO     | Baja                                    | P3        | Pendiente |
-| KRB-13 | Servidor atado a Electron          | H       | MEDIO     | Media                                   | P2        | Corregido |
-| KRB-14 | Stock negativo                     | E       | MEDIO     | Alta                                    | P3        | Pendiente |
-| KRB-15 | Una caja global                    | C       | BAJO      | Baja                                    | P4        | Diseño    |
-| KRB-16 | `CURRENT_DATE` en rangos           | F       | BAJO      | Baja                                    | P4        | Pendiente |
-| KRB-17 | Puerto 55432 reservado             | J       | INFO      | —                                       | P4        | Pendiente |
+| ID     | Problema                           | Dominio | Severidad | Probabilidad                            | Prioridad | Estado             |
+| ------ | ---------------------------------- | ------- | --------- | --------------------------------------- | --------- | ------------------ |
+| KRB-01 | Pagos fuera del arqueo             | C       | CRÍTICO   | Media (cada cierre con cobros en curso) | P1        | Corregido          |
+| KRB-07 | Tiquete POS no electrónico (DIAN)  | F       | CRÍTICO   | Alta                                    | P1        | Pendiente          |
+| KRB-02 | Documento duplicado                | F       | ALTO      | Baja                                    | P1        | Corregido          |
+| KRB-03 | Fuerza bruta de PIN                | B       | ALTO      | Media                                   | P1        | Corregido          |
+| KRB-04 | Sockets sin revalidación           | A/B     | ALTO      | Media                                   | P1        | Corregido          |
+| KRB-05 | Cola offline en celular compartido | A       | ALTO      | Media                                   | P1        | Corregido          |
+| KRB-08 | Sin CI, `main` vacía, repo público | J       | ALTO      | Alta                                    | P1        | Corregido en parte |
+| KRB-09 | Dependencias vulnerables           | J       | ALTO      | Media                                   | P1        | Corregido          |
+| KRB-10 | HTTP en claro                      | A       | ALTO      | Media                                   | P2        | Corregido          |
+| KRB-12 | Respaldos                          | H       | ALTO      | Media                                   | P2        | Corregido          |
+| KRB-06 | Idempotencia                       | A       | MEDIO     | Baja                                    | P2        | Corregido en parte |
+| KRB-11 | Tokens en localStorage, sin CSP    | B       | MEDIO     | Baja                                    | P3        | Pendiente          |
+| KRB-13 | Servidor atado a Electron          | H       | MEDIO     | Media                                   | P2        | Corregido          |
+| KRB-14 | Stock negativo                     | E       | MEDIO     | Alta                                    | P3        | Pendiente          |
+| KRB-15 | Una caja global                    | C       | BAJO      | Baja                                    | P4        | Diseño             |
+| KRB-16 | `CURRENT_DATE` en rangos           | F       | BAJO      | Baja                                    | P4        | Pendiente          |
+| KRB-17 | Puerto 55432 reservado             | J       | INFO      | —                                       | P4        | Corregido          |
 
 ---
 

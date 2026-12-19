@@ -22,4 +22,4 @@ Cada decisión con más de una opción razonable se documenta aquí: contexto, o
 | [0016](0016-modo-solo-https.md)                   | Modo "solo HTTPS": la red local deja de usar HTTP en claro                          | Aceptada                          |
 | [0017](0017-respaldos-externos-cifrados.md)       | Respaldos: copia externa cifrada, retención por tipo, restauración en mantenimiento | Aceptada                          |
 | [0018](0018-reapertura-automatica.md)             | Reapertura automática de Karbon y vigilancia de la salud del servidor               | Aceptada                          |
-| [0023](0023-licencia-reloj-atrasado.md)           | La licencia usa la hora más reciente que vio el servidor                            | Aceptada                          |
+| [0025](0025-actualizaciones-con-instalador.md)    | Actualizaciones con instalador y respaldo automático antes de migrar                | Aceptada                          |

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
 export const TEST_DATABASE_URL =
-  process.env.TEST_DATABASE_URL ?? 'postgresql://karbon:karbon@localhost:55432/karbon_test';
+  process.env.TEST_DATABASE_URL ?? 'postgresql://karbon:karbon@localhost:25432/karbon_test';
 
 const backendDir = fileURLToPath(new URL('../../', import.meta.url));
 
