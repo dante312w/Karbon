@@ -325,6 +325,18 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f apps/backend/prisma/migrations/202
 ```
 
 ```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f apps/backend/prisma/migrations/20261216140000_idempotency_committed_at/down.sql
+```
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f apps/backend/prisma/migrations/20261216130000_block_sales_without_stock/down.sql
+```
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f apps/backend/prisma/migrations/20261216120000_invoice_single_active_document/down.sql
+```
+
+```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f apps/backend/prisma/migrations/20261003121000_staff_call_recipient_seen_escalation/down.sql
 ```
 

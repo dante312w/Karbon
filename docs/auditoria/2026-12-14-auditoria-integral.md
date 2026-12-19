@@ -256,7 +256,7 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 | 0011 Servidor embebido supervisado   | `watchParent` apaga la LAN si muere Electron                                             | Sí, con el vigilante de la ADR 0018.                                                                                                           |
 | 0012–0015                            | Sin riesgos de integridad encontrados                                                    | Sí.                                                                                                                                            |
 | Una caja global (DATABASE.md)        | H-09                                                                                     | Sí para un local; revisar para multi-caja.                                                                                                     |
-| Stock negativo permitido (implícito) | Costos y alertas engañosos                                                               | Documentar y hacer configurable.                                                                                                               |
+| Stock negativo permitido (implícito) | Costos y alertas engañosos                                                               | Sí, documentado y configurable (ADR 0021).                                                                                                     |
 
 ---
 
@@ -274,13 +274,14 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 | KRB-09 | Dependencias vulnerables           | J       | ALTO      | Media                                   | P1        | Corregido          |
 | KRB-10 | HTTP en claro                      | A       | ALTO      | Media                                   | P2        | Corregido          |
 | KRB-12 | Respaldos                          | H       | ALTO      | Media                                   | P2        | Corregido          |
-| KRB-06 | Idempotencia                       | A       | MEDIO     | Baja                                    | P2        | Corregido en parte |
+| KRB-06 | Idempotencia                       | A       | MEDIO     | Baja                                    | P2        | Corregido          |
 | KRB-11 | Tokens en localStorage, sin CSP    | B       | MEDIO     | Baja                                    | P3        | Corregido          |
 | KRB-13 | Servidor atado a Electron          | H       | MEDIO     | Media                                   | P2        | Corregido          |
-| KRB-14 | Stock negativo                     | E       | MEDIO     | Alta                                    | P3        | Pendiente          |
+| KRB-14 | Stock negativo                     | E       | MEDIO     | Alta                                    | P3        | Corregido          |
 | KRB-15 | Una caja global                    | C       | BAJO      | Baja                                    | P4        | Diseño             |
-| KRB-16 | `CURRENT_DATE` en rangos           | F       | BAJO      | Baja                                    | P4        | Pendiente          |
+| KRB-16 | `CURRENT_DATE` en rangos           | F       | BAJO      | Baja                                    | P4        | Corregido          |
 | KRB-17 | Puerto 55432 reservado             | J       | INFO      | —                                       | P4        | Corregido          |
+| KRB-18 | Fechas corridas fuera de UTC       | G       | ALTO      | Alta (todo PC de caja en Colombia)      | P1        | Corregido          |
 
 ---
 
