@@ -24,3 +24,4 @@ Cada decisión con más de una opción razonable se documenta aquí: contexto, o
 | [0018](0018-reapertura-automatica.md)             | Reapertura automática de Karbon y vigilancia de la salud del servidor                           | Aceptada                          |
 | [0019](0019-documento-unico-por-pedido.md)        | Un solo documento vigente por pedido, garantizado por la base de datos                          | Aceptada                          |
 | [0020](0020-base-de-datos-en-utc.md)              | La aplicación trabaja con PostgreSQL en UTC; fechas del negocio con la zona de la configuración | Aceptada                          |
+| [0021](0021-politica-stock-negativo.md)           | Política de stock negativo: se permite por defecto, se marca y se puede bloquear                | Aceptada                          |
