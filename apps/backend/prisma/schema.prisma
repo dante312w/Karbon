@@ -1171,6 +1171,9 @@ model Invoice {
   issuedBy       User           @relation(fields: [issuedById], references: [id], onDelete: Restrict)
 
   @@unique([prefix, number])
+  /// Un solo documento vigente por pedido y tipo (KRB-02): la base rechaza el segundo aunque
+  /// falle el bloqueo de la aplicación.
+  @@unique([orderId, documentType], map: "invoices_order_document_active_key", where: raw("status <> 'VOIDED'::invoice_status"))
   @@index([orderId])
   @@index([issuedAt])
   @@index([status])

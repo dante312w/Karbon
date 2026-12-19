@@ -101,7 +101,7 @@ sequenceDiagram
 
 **F. Facturación y cumplimiento.** Consecutivo con `UPDATE … FOR UPDATE` dentro de la transacción: si falla, se revierte y no deja huecos; rango agotado o vencido → `NUMBERING_RANGE_EXHAUSTED`. Índice único `(prefix, number)`. **Doble emisión simultánea** generaba dos documentos (corregido). La vigencia usa `CURRENT_DATE` de la sesión de Postgres (`catalog-config.service.ts:164-165`), no la zona del negocio. Proveedor electrónico: solo `LocalFiscalProvider`; `ELECTRONIC_INVOICE` no tiene proveedor. Ver §5, F-DIAN.
 
-**G. Base de datos.** `CHECK` de montos no negativos y pagos positivos, claves foráneas, índices parciales (caja abierta única), `deleted_at` y `branch_id` en las tablas principales, migraciones nuevas con `down.sql` probadas por `migrations-reversible.int.test.ts`. `contracts.check.ts` compara enums. Limpieza nocturna de claves de idempotencia (>2 días) y refresh tokens vencidos (>7 días). Falta índice único `invoices(order_id, document_type)` para documentos no anulados (mitigado por código en esta rama).
+**G. Base de datos.** `CHECK` de montos no negativos y pagos positivos, claves foráneas, índices parciales (caja abierta única), `deleted_at` y `branch_id` en las tablas principales, migraciones nuevas con `down.sql` probadas por `migrations-reversible.int.test.ts`. `contracts.check.ts` compara enums. Limpieza nocturna de claves de idempotencia (>2 días) y refresh tokens vencidos (>7 días). Falta índice único `invoices(order_id, document_type)` para documentos no anulados (mitigado por código en esta rama; agregado después en la rama `feature/documento-unico-por-pedido`, ADR 0019).
 
 **H. Escritorio y operación.** `contextIsolation`, `sandbox`, `nodeIntegration: false`, `webSecurity`, protocolo `app://karbon` con protección contra path traversal (`main.ts:53-63`), apertura de enlaces externos controlada, instancia única, inicio con Windows opcional. Secretos generados por instalación con `randomBytes` y archivo `0600` (`config.ts:70-73`). Backend reiniciado automáticamente hasta 5 veces por minuto. Pendiente: firma de código, actualización automática, H-10, H-11.
 
@@ -150,6 +150,7 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 - **Evidencia:** prueba automática (dos `POST /orders/:id/invoices` en paralelo → dos documentos, dos consecutivos).
 - **Riesgo:** legal (consecutivos consumidos, dos documentos para una venta), contable.
 - **Solución:** `FOR UPDATE` del pedido y nueva verificación dentro de la transacción. Recomendado además: índice único parcial `invoices(order_id, document_type) WHERE status <> 'VOIDED'` (requiere migración).
+- **Índice agregado** (rama `feature/documento-unico-por-pedido`): migración `20261216120000_invoice_single_active_document`, que anula con auditoría los duplicados que ya existan. Ver [ADR 0019](../adr/0019-documento-unico-por-pedido.md).
 
 ### KRB-03 · Fuerza bruta del PIN (H-06) — ALTO — Corregido
 
@@ -221,13 +222,21 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 
 - Funciona para un local con un cajón. Con dos cajeros el arqueo no separa responsabilidades. Recomendado antes de multi-caja: caja por terminal con índice único por terminal.
 
-### KRB-16 · Vigencia del rango con `CURRENT_DATE` de Postgres — BAJO — Pendiente
+### KRB-16 · Vigencia del rango con `CURRENT_DATE` de Postgres — BAJO — Corregido (rama `fix/zona-horaria-postgres`)
 
 - `catalog-config.service.ts:164-165`. Si el Postgres embebido no está en `America/Bogota`, el rango vence o empieza a las 7:00 p. m. del día anterior. Usar la fecha del negocio calculada con la zona de la configuración.
+- **Corrección:** `takeNextNumber` recibe la fecha del negocio (`businessDate` con la zona de la configuración). Ver [ADR 0020](../adr/0020-base-de-datos-en-utc.md).
 
 ### KRB-17 · Puerto de desarrollo en rango reservado por Windows — INFORMATIVO
 
 - `docker-compose.yml` expone `55432`, dentro de un rango excluido por Hyper-V en este PC. Elegir un puerto fuera de los rangos de `netsh interface ipv4 show excludedportrange protocol=tcp` (por ejemplo `25432`).
+
+### KRB-18 · Fechas corridas 5 horas con PostgreSQL fuera de UTC — ALTO — Corregido (rama `fix/zona-horaria-postgres`)
+
+- **Encontrado** el 15-12-2026, después de esta auditoría, al correr las pruebas de integración contra un PostgreSQL creado con `initdb` en un PC en Colombia.
+- **Descripción:** el adaptador `@prisma/adapter-pg` envía las fechas sin zona horaria y PostgreSQL las interpreta en la zona de la sesión. El PostgreSQL embebido del instalador toma la zona de Windows (`America/Bogota`), así que cada fecha escrita por la app quedaba 5 horas adelantada. CI y Docker no lo mostraban porque corren en UTC.
+- **Consecuencia:** en el PC de caja, los reportes del día contaban como de mañana las ventas desde las 7:00 p. m. y las horas de pedidos, caja y auditoría se veían corridas.
+- **Corrección:** sesión `TimeZone=UTC` en toda conexión de la app, PostgreSQL embebido con `timezone=UTC` y pruebas de integración con la base en `America/Bogota`. Ver [ADR 0020](../adr/0020-base-de-datos-en-utc.md).
 
 ---
 
@@ -267,8 +276,9 @@ Severidad del riesgo **antes** de la corrección. "Corregido" = en la rama `fix/
 | KRB-13 | Servidor atado a Electron          | H       | MEDIO     | Media                                   | P2        | Corregido          |
 | KRB-14 | Stock negativo                     | E       | MEDIO     | Alta                                    | P3        | Corregido          |
 | KRB-15 | Una caja global                    | C       | BAJO      | Baja                                    | P4        | Diseño             |
-| KRB-16 | `CURRENT_DATE` en rangos           | F       | BAJO      | Baja                                    | P4        | Pendiente          |
+| KRB-16 | `CURRENT_DATE` en rangos           | F       | BAJO      | Baja                                    | P4        | Corregido          |
 | KRB-17 | Puerto 55432 reservado             | J       | INFO      | —                                       | P4        | Pendiente          |
+| KRB-18 | Fechas corridas fuera de UTC       | G       | ALTO      | Alta (todo PC de caja en Colombia)      | P1        | Corregido          |
 
 ---
 

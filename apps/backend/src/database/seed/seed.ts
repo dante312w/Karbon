@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { BusinessMode } from '@karbon/types';
-import { PrismaPg } from '@prisma/adapter-pg';
+import { createPgAdapter } from '../../prisma/pg-adapter.js';
 import { PrismaClient } from '../../generated/prisma/client.js';
 import { seedAdmin, seedBaseConfiguration, seedDemoData, seedRoles } from './seed-steps.js';
 
@@ -44,7 +44,7 @@ async function main(): Promise<void> {
   if (!connectionString) throw new Error('DATABASE_URL no está definida');
 
   const options = readOptions();
-  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+  const prisma = new PrismaClient({ adapter: createPgAdapter(connectionString) });
   try {
     await prisma.$transaction(
       async (tx) => {
