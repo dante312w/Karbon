@@ -407,6 +407,8 @@ model RestaurantSettings {
   kdsCriticalMinutes       Int          @default(20) @map("kds_critical_minutes")
   /// Segundos sin respuesta tras los que un llamado a un mesero pasa a todos; 0 = nunca.
   staffCallEscalateSeconds Int          @default(0) @map("staff_call_escalate_seconds")
+  /// Bloquea agregar productos cuyos insumos no alcanzan (KRB-14); por defecto se permite vender.
+  blockSalesWithoutStock   Boolean      @default(false) @map("block_sales_without_stock")
   businessMode             BusinessMode @default(RESTAURANT) @map("business_mode")
   /// Encabezado adicional del comprobante (plantilla configurable).
   receiptHeader            String?      @map("receipt_header") @db.VarChar(500)
@@ -1171,6 +1173,9 @@ model Invoice {
   issuedBy       User           @relation(fields: [issuedById], references: [id], onDelete: Restrict)
 
   @@unique([prefix, number])
+  /// Un solo documento vigente por pedido y tipo (KRB-02): la base rechaza el segundo aunque
+  /// falle el bloqueo de la aplicación.
+  @@unique([orderId, documentType], map: "invoices_order_document_active_key", where: raw("status <> 'VOIDED'::invoice_status"))
   @@index([orderId])
   @@index([issuedAt])
   @@index([status])

@@ -9,6 +9,7 @@ import {
 } from '@karbon/types';
 import { IsOptional, Matches } from 'class-validator';
 import { RequirePermissions } from '../../common/auth/decorators.js';
+import { businessDate } from '../../common/business-date.js';
 import { badRequest } from '../../common/errors/domain-error.js';
 import { decimalToMinor } from '../../common/money.js';
 import { Prisma } from '../../generated/prisma/client.js';
@@ -23,16 +24,6 @@ const MAX_RANGE_DAYS = 366;
 export class DateRangeDto implements DateRangeQuery {
   @IsOptional() @Matches(DATE, { message: 'from debe tener formato YYYY-MM-DD' }) from?: string;
   @IsOptional() @Matches(DATE, { message: 'to debe tener formato YYYY-MM-DD' }) to?: string;
-}
-
-/** Fecha local (YYYY-MM-DD) en la zona horaria del restaurante. */
-export function localDate(timezone: string, at = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: timezone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(at);
 }
 
 function decimal(value: unknown): Prisma.Decimal {
@@ -57,7 +48,7 @@ export class ReportsService {
     const settings = await this.settings.get();
     const timezone = settings.timezone;
     const currency = settings.currency;
-    const from = query.from ?? localDate(timezone);
+    const from = query.from ?? businessDate(timezone);
     const to = query.to ?? from;
     if (to < from) throw badRequest('La fecha final es anterior a la inicial');
     const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;

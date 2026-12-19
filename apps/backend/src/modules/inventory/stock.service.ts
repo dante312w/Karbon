@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import {
+  ErrorCode,
   InventoryMovementType,
   type LowStockAlert,
   OrderItemStatus,
   SocketEvent,
 } from '@karbon/types';
-import { notFound } from '../../common/errors/domain-error.js';
+import { ACTIVE_ORDER_STATUSES } from '@karbon/utils';
+import { conflict, notFound } from '../../common/errors/domain-error.js';
 import { num } from '../../common/mapping.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -113,6 +115,63 @@ export class StockService {
       });
     }
     return ingredientIds;
+  }
+
+  /**
+   * Con "Bloquear la venta sin existencias" activo (KRB-14), rechaza los productos que se acaban
+   * de agregar a un pedido si algún insumo de su receta no alcanza. Lo disponible es el saldo
+   * menos lo que ya piden los pedidos abiertos (el inventario se descuenta al cobrar), así dos
+   * meseros no venden la misma última unidad. Se llama después de guardar los ítems, dentro de
+   * la misma transacción. Sin la opción, la venta sigue y el kardex queda en negativo.
+   */
+  async assertAvailableForSale(tx: Tx, productIds: readonly string[]): Promise<void> {
+    if (productIds.length === 0) return;
+    const settings = await tx.restaurantSettings.findUnique({
+      where: { id: 1 },
+      select: { blockSalesWithoutStock: true },
+    });
+    if (!settings?.blockSalesWithoutStock) return;
+    const recipe = await tx.recipeItem.findMany({
+      where: {
+        productId: { in: [...new Set(productIds)] },
+        product: { trackInventory: true },
+        ingredient: { isActive: true, deletedAt: null },
+      },
+      select: { ingredientId: true },
+    });
+    const ingredientIds = [...new Set(recipe.map((line) => line.ingredientId))].sort();
+    if (ingredientIds.length === 0) return;
+    const ids = Prisma.join(ingredientIds.map((id) => Prisma.sql`${id}::uuid`));
+    // Orden fijo de bloqueo, igual que applySale.
+    await tx.$executeRaw`SELECT 1 FROM ingredients WHERE id IN (${ids}) ORDER BY id FOR UPDATE`;
+    const rows = await tx.$queryRaw<{ name: string; stock: string; reserved: string }[]>`
+      SELECT i.name, i.stock::text AS stock, COALESCE((
+          SELECT SUM(ri.quantity * oi.quantity)
+            FROM order_items oi
+            JOIN orders o ON o.id = oi.order_id
+            JOIN products p ON p.id = oi.product_id
+            JOIN recipes ri ON ri.product_id = oi.product_id
+           WHERE ri.ingredient_id = i.id
+             AND p.track_inventory
+             AND oi.status <> 'CANCELLED'
+             AND o.status::text IN (${Prisma.join([...ACTIVE_ORDER_STATUSES])})
+        ), 0)::text AS reserved
+        FROM ingredients i
+       WHERE i.id IN (${ids})
+       ORDER BY i.name`;
+    const short = rows
+      .map((row) => ({
+        name: row.name,
+        missing: new Prisma.Decimal(row.reserved).sub(new Prisma.Decimal(row.stock)),
+      }))
+      .filter((row) => row.missing.gt(0));
+    if (short.length === 0) return;
+    const detail = short
+      .map((row) => `${row.name} (faltan ${row.missing.toNumber().toLocaleString('es-CO')})`)
+      .join(', ');
+    throw conflict(ErrorCode.INSUFFICIENT_STOCK, `No alcanza el inventario: ${detail}`, {
+      ingredients: short.map((row) => ({ name: row.name, missing: row.missing.toNumber() })),
+    });
   }
 
   /** Devuelve al inventario lo consumido por un pedido (anulación del pago). */

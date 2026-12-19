@@ -10,11 +10,12 @@ import {
   type TaxBreakdownLine,
 } from '@karbon/types';
 import type { AuthenticatedUser } from '../../common/auth/authenticated-user.js';
+import { businessDate } from '../../common/business-date.js';
 import { conflict, notFound } from '../../common/errors/domain-error.js';
 import { dateRange, pageArgs, paginated } from '../../common/http/pagination.js';
 import { iso, isoOrNull, timestamps } from '../../common/mapping.js';
 import { decimalToMinor } from '../../common/money.js';
-import type { Invoice, Prisma } from '../../generated/prisma/client.js';
+import { type Invoice, Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { ConfigCatalogService } from '../settings/catalog-config.service.js';
@@ -78,75 +79,90 @@ export class InvoicesService {
     if (order.status !== OrderStatus.PAID) {
       throw conflict(ErrorCode.INVALID_STATUS_TRANSITION, 'Solo se facturan pedidos pagados');
     }
-    const existing = await this.prisma.invoice.findFirst({
-      where: { orderId, documentType, status: { not: InvoiceStatus.VOIDED } },
-    });
+    const findIssued = () =>
+      this.prisma.invoice.findFirst({
+        where: { orderId, documentType, status: { not: InvoiceStatus.VOIDED } },
+      });
+    const existing = await findIssued();
     if (existing) return toInvoiceDto(existing, settings.currency);
 
     const provider = this.providers.for(documentType);
     const breakdown = await this.receipts.breakdownForOrder(orderId);
     const customerId = dto.customerId ?? order.customerId;
-    const invoice = await this.prisma.$transaction(async (tx) => {
-      // Dos emisiones simultáneas del mismo pedido: la segunda espera el bloqueo y devuelve el
-      // documento de la primera en vez de gastar otro consecutivo.
-      await tx.$executeRaw`SELECT 1 FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`;
-      const issued = await tx.invoice.findFirst({
-        where: { orderId, documentType, status: { not: InvoiceStatus.VOIDED } },
-      });
-      if (issued) return issued;
-      const taken = await this.config.takeNextNumber(tx, documentType);
-      const range = await tx.numberingRange.findUniqueOrThrow({ where: { id: taken.rangeId } });
-      const issuedAt = new Date();
-      const customer = customerId
-        ? await tx.customer.findUnique({ where: { id: customerId } })
-        : null;
-      const result = await provider.issue({
-        branchId: settings.branchId,
-        documentType,
-        prefix: taken.prefix,
-        number: taken.number,
-        total: order.total.toString(),
-        currency: settings.currency,
-        issuedAt,
-        customerDocument: customer?.documentNumber ?? null,
-        technicalKey: range.technicalKey,
-      });
-      const created = await tx.invoice.create({
-        data: {
-          orderId,
-          customerId: customerId ?? null,
-          numberingRangeId: taken.rangeId,
-          issuedById: user.id,
+    const invoice = await this.prisma
+      .$transaction(async (tx) => {
+        // Dos emisiones simultáneas del mismo pedido: la segunda espera el bloqueo y devuelve el
+        // documento de la primera en vez de gastar otro consecutivo.
+        await tx.$executeRaw`SELECT 1 FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`;
+        const issued = await tx.invoice.findFirst({
+          where: { orderId, documentType, status: { not: InvoiceStatus.VOIDED } },
+        });
+        if (issued) return issued;
+        const taken = await this.config.takeNextNumber(
+          tx,
           documentType,
-          status: result.status,
+          businessDate(settings.timezone),
+        );
+        const range = await tx.numberingRange.findUniqueOrThrow({ where: { id: taken.rangeId } });
+        const issuedAt = new Date();
+        const customer = customerId
+          ? await tx.customer.findUnique({ where: { id: customerId } })
+          : null;
+        const result = await provider.issue({
+          branchId: settings.branchId,
+          documentType,
           prefix: taken.prefix,
           number: taken.number,
-          subtotal: order.subtotal,
-          taxTotal: order.taxTotal,
-          tipAmount: order.tipAmount,
-          total: order.total,
+          total: order.total.toString(),
           currency: settings.currency,
-          taxBreakdown: breakdown.map((line) => ({ ...line })),
-          provider: provider.name,
-          externalId: result.externalId,
-          fiscalCode: result.fiscalCode,
-          qrData: result.qrData,
-          ...(result.response === null ? {} : { providerResponse: result.response }),
           issuedAt,
-        },
+          customerDocument: customer?.documentNumber ?? null,
+          technicalKey: range.technicalKey,
+        });
+        const created = await tx.invoice.create({
+          data: {
+            orderId,
+            customerId: customerId ?? null,
+            numberingRangeId: taken.rangeId,
+            issuedById: user.id,
+            documentType,
+            status: result.status,
+            prefix: taken.prefix,
+            number: taken.number,
+            subtotal: order.subtotal,
+            taxTotal: order.taxTotal,
+            tipAmount: order.tipAmount,
+            total: order.total,
+            currency: settings.currency,
+            taxBreakdown: breakdown.map((line) => ({ ...line })),
+            provider: provider.name,
+            externalId: result.externalId,
+            fiscalCode: result.fiscalCode,
+            qrData: result.qrData,
+            ...(result.response === null ? {} : { providerResponse: result.response }),
+            issuedAt,
+          },
+        });
+        await this.audit.log(
+          {
+            userId: user.id,
+            action: 'invoice.issue',
+            entity: 'invoice',
+            entityId: created.id,
+            metadata: { number: `${taken.prefix}${taken.number}` },
+          },
+          tx,
+        );
+        return created;
+      })
+      .catch(async (error: unknown) => {
+        // Respaldo del índice único: si otra emisión ganó, se devuelve su documento.
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+          const issued = await findIssued();
+          if (issued) return issued;
+        }
+        throw error;
       });
-      await this.audit.log(
-        {
-          userId: user.id,
-          action: 'invoice.issue',
-          entity: 'invoice',
-          entityId: created.id,
-          metadata: { number: `${taken.prefix}${taken.number}` },
-        },
-        tx,
-      );
-      return created;
-    });
     return toInvoiceDto(invoice, settings.currency);
   }
 
