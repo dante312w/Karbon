@@ -157,6 +157,12 @@ function LicenseSection({ canWrite }: { canWrite: boolean }) {
           ) : null}
         </div>
       ) : null}
+      {data?.clockBehind ? (
+        <p role="alert" className="text-sm text-destructive">
+          La fecha de este equipo está atrasada. Corrígela en Windows (Configuración → Hora e
+          idioma): los pedidos, la caja y los reportes usan esa fecha.
+        </p>
+      ) : null}
       {branchId ? (
         <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           Código de instalación (para solicitar la licencia):

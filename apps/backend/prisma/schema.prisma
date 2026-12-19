@@ -414,6 +414,8 @@ model RestaurantSettings {
   receiptHeader            String?      @map("receipt_header") @db.VarChar(500)
   /// Licencia firmada del negocio (ver módulo de licenciamiento).
   licenseKey               String?      @map("license_key")
+  /// Hora más reciente que vio el servidor: atrasar el reloj no alarga la licencia (ADR 0023).
+  licenseClockAt           DateTime?    @map("license_clock_at") @db.Timestamptz(3)
   /// Fin del asistente de primer arranque; null = instalación nueva.
   setupCompletedAt         DateTime?    @map("setup_completed_at") @db.Timestamptz(3)
   updatedAt                DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)

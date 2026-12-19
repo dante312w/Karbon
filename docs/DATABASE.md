@@ -321,11 +321,7 @@ Los roles de sistema se crean con el seed, que solo corre en instalaciones nueva
 Prisma no revierte migraciones. Las que cambian datos traen un `down.sql` en su carpeta (desde `20261003120000_note_options_many_to_many`), que el migrador ignora. Para revertir, con un respaldo hecho y la app detenida, se aplican de la más nueva a la más vieja; cada `down.sql` también borra su fila de `_prisma_migrations`, así la siguiente actualización la vuelve a aplicar:
 
 ```bash
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f apps/backend/prisma/migrations/20261216130000_block_sales_without_stock/down.sql
-```
-
-```bash
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f apps/backend/prisma/migrations/20261216120000_invoice_single_active_document/down.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f apps/backend/prisma/migrations/20261216150000_license_clock_guard/down.sql
 ```
 
 ```bash
