@@ -115,6 +115,7 @@ Al bloquear el celular o cambiar de app, iOS pausa Karbon. Al volver, la app se 
   - Los "necesito cobrar" se cierran solos al cobrar la cuenta, y al cerrar la caja se cancelan los que quedaron abiertos.
 - **Ingresos / retiros** de efectivo y **gastos** desde Caja.
 - **Inventario**: registra compras (actualizan el costo promedio), entradas, salidas, mermas y ajustes por conteo. Las alertas avisan qué insumos están bajo el mínimo.
+- **Vender sin inventario**: por defecto Karbon deja vender aunque un insumo no alcance (por ejemplo, si llegó mercancía que aún no registraste). En **Inventario → Movimientos** esas ventas aparecen como **Vendido sin existencias**: registra la compra o un ajuste por conteo para corregir el saldo. Si prefieres que no se pueda pedir lo que no hay, activa **No vender productos sin inventario suficiente** en **Configuración → Negocio**; los pedidos abiertos ya cuentan como reservados.
 
 ### Cerrar caja
 
@@ -128,6 +129,7 @@ Al bloquear el celular o cambiar de app, iOS pausa Karbon. Al volver, la app se 
 
 - Automáticos: todos los días a las 3:00 a. m. (con el PC encendido) y cada vez que se cierra caja. Se guardan los últimos 14 nocturnos, el primero de cada mes durante un año, 31 cierres de caja y 10 manuales.
 - Manual: **Configuración → Sistema → Respaldar ahora**.
+- **Al actualizar Karbon:** si la versión nueva cambia la base de datos, antes se guarda solo un respaldo **Antes de actualizar** (se conservan los últimos 5). Actualiza fuera del horario de servicio.
 - **Copia en una USB (recomendado):** en **Configuración → Sistema → Copia externa cifrada**, elige la carpeta de una USB o disco externo y escribe una **clave de respaldos** de al menos 12 caracteres. **Anótala en un lugar seguro**: sin ella las copias no se pueden abrir. Desde ese momento cada respaldo se copia cifrado a esa carpeta. Si la USB no está conectada, el respaldo se hace igual en el PC y la pantalla avisa que no se pudo copiar.
 - **Prueba de restauración:** cada mes Karbon comprueba solo que el último respaldo se puede restaurar, sin tocar tus datos. El resultado aparece en la misma pantalla; con **Probar ahora** lo repites cuando quieras.
 - Restaurar: en la lista, **Restaurar** sobre el respaldo deseado. Antes se guarda una copia del estado actual y, durante unos segundos, las demás terminales quedan en pausa y luego se reconectan solas.
@@ -135,15 +137,16 @@ Al bloquear el celular o cambiar de app, iOS pausa Karbon. Al volver, la app se 
 
 ## 9. Licencia
 
-Karbon incluye **30 días de prueba**. Para activar la licencia: **Configuración → Sistema → Licencia**, copia el **código de instalación** y envíalo a tu proveedor; pega la clave que te entreguen y pulsa **Activar**. Si la licencia vence, puedes seguir cobrando y cerrando caja, pero no abrir pedidos nuevos hasta renovarla.
+Karbon incluye **30 días de prueba**. Para activar la licencia: **Configuración → Sistema → Licencia**, copia el **código de instalación** y envíalo a tu proveedor; pega la clave que te entreguen y pulsa **Activar**. Si la licencia vence, puedes seguir cobrando y cerrando caja, pero no abrir pedidos nuevos hasta renovarla. Cambiar la fecha del PC no alarga la prueba ni la licencia: Karbon recuerda la fecha más reciente que vio.
 
 ## 10. Problemas frecuentes
 
-| Síntoma                                               | Qué hacer                                                                                                                                                                                                 |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| El celular muestra "Sin conexión"                     | Verifica que esté en la WiFi del negocio y que Karbon esté abierto en el PC (ícono en la bandeja)                                                                                                         |
-| Cambió la IP del PC y los celulares no conectan       | Reserva la IP en el router; mientras tanto, vuelve a escanear el QR de Configuración → Celulares                                                                                                          |
-| La tablet del KDS no suena                            | Toca **Activar sonido** en el tablero (los navegadores bloquean el sonido hasta que se toca la pantalla)                                                                                                  |
-| El iPhone no suena con los avisos                     | Toca la pantalla una vez con la app abierta y revisa que el interruptor de silencio del iPhone no esté activado                                                                                           |
-| La impresora de red no imprime                        | Configuración → Impresoras → **Imprimir prueba**; revisa la IP y que la impresora esté en la misma red                                                                                                    |
-| El ícono de la bandeja dice "Servidor: con problemas" | Karbon intenta recuperarlo solo cada minuto. Si en unos minutos sigue igual, ciérralo desde la bandeja (**Salir**) y ábrelo de nuevo; si persiste, envía a soporte la carpeta `%APPDATA%\Karbon POS\logs` |
+| Síntoma                                                              | Qué hacer                                                                                                                                                                                                            |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| El celular muestra "Sin conexión"                                    | Verifica que esté en la WiFi del negocio y que Karbon esté abierto en el PC (ícono en la bandeja)                                                                                                                    |
+| Cambió la IP del PC y los celulares no conectan                      | Reserva la IP en el router; mientras tanto, vuelve a escanear el QR de Configuración → Celulares                                                                                                                     |
+| La tablet del KDS no suena                                           | Toca **Activar sonido** en el tablero (los navegadores bloquean el sonido hasta que se toca la pantalla)                                                                                                             |
+| El iPhone no suena con los avisos                                    | Toca la pantalla una vez con la app abierta y revisa que el interruptor de silencio del iPhone no esté activado                                                                                                      |
+| La impresora de red no imprime                                       | Configuración → Impresoras → **Imprimir prueba**; revisa la IP y que la impresora esté en la misma red                                                                                                               |
+| El ícono de la bandeja dice "Servidor: con problemas"                | Karbon intenta recuperarlo solo cada minuto. Si en unos minutos sigue igual, ciérralo desde la bandeja (**Salir**) y ábrelo de nuevo; si persiste, envía a soporte la carpeta `%APPDATA%\Karbon POS\logs`            |
+| Configuración → Sistema dice "La fecha de este equipo está atrasada" | Corrige la fecha y la hora de Windows (**Configuración → Hora e idioma → Establecer la hora automáticamente**). Si el PC tuvo una fecha adelantada y la licencia aparece vencida antes de tiempo, contacta a soporte |

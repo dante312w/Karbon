@@ -8,6 +8,7 @@ import { AppModule } from './app.module.js';
 import { API_DOCS_PATH, configureApp } from './bootstrap/configure-app.js';
 import type { EnvironmentVariables, LogLevel } from './config/env.validation.js';
 import { ensureDatabase, migrate } from './database/migrator.js';
+import { backupBeforeUpdate } from './database/pre-update-backup.js';
 import { TlsService } from './system/tls/tls.service.js';
 
 const LOG_LEVELS_BY_THRESHOLD: Record<LogLevel, LogLevel[]> = {
@@ -24,7 +25,26 @@ async function runMigrations(logger: Logger): Promise<void> {
   const databaseUrl = process.env.DATABASE_URL;
   if (!migrationsDir || !databaseUrl) return;
   await ensureDatabase(databaseUrl);
-  const { applied, alreadyApplied } = await migrate(databaseUrl, migrationsDir);
+  const { applied, alreadyApplied } = await migrate(databaseUrl, migrationsDir, {
+    beforeApply: async (pending) => {
+      try {
+        const fileName = await backupBeforeUpdate({
+          databaseUrl,
+          dataDir: process.env.DATA_DIR ?? './data',
+          pgBinDir: process.env.PG_BIN_DIR ?? '',
+        });
+        logger.log(
+          `Respaldo antes de actualizar: ${fileName} (${String(pending.length)} migraciones)`,
+        );
+      } catch (error) {
+        // Cada migración es una transacción: sin respaldo se sigue, para no dejar el negocio
+        // sin servidor; el error queda en el registro para soporte.
+        logger.error(
+          `No se pudo respaldar antes de actualizar: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    },
+  });
   logger.log(`Migraciones: ${String(applied.length)} aplicadas, ${String(alreadyApplied)} al día`);
 }
 

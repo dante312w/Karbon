@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
 export const TEST_DATABASE_URL =
-  process.env.TEST_DATABASE_URL ?? 'postgresql://karbon:karbon@localhost:55432/karbon_test';
+  process.env.TEST_DATABASE_URL ?? 'postgresql://karbon:karbon@localhost:25432/karbon_test';
 
 const backendDir = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -27,6 +27,15 @@ export async function recreateDatabase(databaseUrl: string): Promise<void> {
   await client.connect();
   await client.query(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);
   await client.query(`CREATE DATABASE "${database}"`);
+  await client.end();
+}
+
+/** Zona horaria por defecto de las sesiones nuevas de esa base (`ALTER DATABASE … SET timezone`). */
+export async function setDatabaseTimezone(databaseUrl: string, timezone: string): Promise<void> {
+  const database = new URL(databaseUrl).pathname.replace(/^\//, '');
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  await client.query(`ALTER DATABASE "${database}" SET timezone = '${timezone}'`);
   await client.end();
 }
 

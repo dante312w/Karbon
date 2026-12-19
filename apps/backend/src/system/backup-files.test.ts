@@ -26,10 +26,10 @@ describe('nombres de respaldo', () => {
 describe('pgEnvironment', () => {
   it('separa credenciales y descarta parámetros de Prisma', () => {
     expect(
-      pgEnvironment('postgresql://karbon:p%40ss@localhost:55432/karbon?schema=public'),
+      pgEnvironment('postgresql://karbon:p%40ss@localhost:25432/karbon?schema=public'),
     ).toEqual({
       PGHOST: 'localhost',
-      PGPORT: '55432',
+      PGPORT: '25432',
       PGUSER: 'karbon',
       PGPASSWORD: 'p@ss',
       PGDATABASE: 'karbon',

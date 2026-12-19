@@ -69,6 +69,7 @@ export interface UpdateSettingsRequest {
   kdsWarningMinutes?: number;
   kdsCriticalMinutes?: number;
   staffCallEscalateSeconds?: number;
+  blockSalesWithoutStock?: boolean;
   businessMode?: BusinessMode;
 }
 

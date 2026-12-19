@@ -42,6 +42,11 @@ function isTransient(error: unknown): boolean {
   );
 }
 
+/** La operación ya se registró en el servidor en un intento anterior (KRB-06). */
+function isAlreadyApplied(error: unknown): boolean {
+  return error instanceof ApiError && error.code === ErrorCode.IDEMPOTENCY_ALREADY_APPLIED;
+}
+
 interface OutboxSchema extends DBSchema {
   entries: { key: string; value: OutboxEntry };
 }
@@ -137,6 +142,11 @@ export class Outbox {
           await execute(api, entry.operation, entry.id);
           await this.remove(entry.id);
         } catch (error) {
+          if (isAlreadyApplied(error)) {
+            // El servidor ya la aplicó (solo faltó guardar su respuesta): no es un rechazo.
+            await this.remove(entry.id);
+            continue;
+          }
           const transient = isTransient(error);
           const database = await this.db;
           await database.put('entries', {

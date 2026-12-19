@@ -16,6 +16,7 @@ import {
 import { ACTIVE_ORDER_STATUSES } from '@karbon/utils';
 import type { AuthenticatedUser } from '../../common/auth/authenticated-user.js';
 import { conflict, notFound } from '../../common/errors/domain-error.js';
+import { markIdempotentWrite } from '../../common/idempotency/idempotency-context.js';
 import { dateRange, pageArgs, paginated } from '../../common/http/pagination.js';
 import { decimalToMinor, minorToDecimal } from '../../common/money.js';
 import { Prisma } from '../../generated/prisma/client.js';
@@ -214,6 +215,8 @@ export class CashService {
   async addMovement(dto: CreateCashMovementDto, user: AuthenticatedUser): Promise<CashMovementDto> {
     const currency = await this.settings.currency();
     const movement = await this.prisma.$transaction(async (tx) => {
+      // Atómico con la operación: si confirma, la clave idempotente queda confirmada (KRB-06).
+      await markIdempotentWrite(tx);
       const session = await this.requireOpenSession(tx);
       const created = await tx.cashMovement.create({
         data: {
@@ -254,6 +257,8 @@ export class CashService {
     const currency = await this.settings.currency();
     const fromDrawer = dto.paidFromCash === true && dto.paymentMethod === PaymentMethod.CASH;
     const expense = await this.prisma.$transaction(async (tx) => {
+      // Atómico con la operación: si confirma, la clave idempotente queda confirmada (KRB-06).
+      await markIdempotentWrite(tx);
       // Sale del cajón: se liga a la caja abierta con el mismo bloqueo que un cobro.
       const session = fromDrawer ? await this.requireOpenSession(tx) : null;
       return tx.expense.create({
