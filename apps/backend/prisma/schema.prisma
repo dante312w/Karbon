@@ -1193,6 +1193,8 @@ model IdempotencyKey {
   /// null mientras la operación original está en curso.
   statusCode Int?     @map("status_code")
   response   Json?
+  /// Lo marca la propia operación dentro de su transacción: confirmada aunque falte `response`.
+  committedAt DateTime? @map("committed_at") @db.Timestamptz(3)
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@id([userId, key])
