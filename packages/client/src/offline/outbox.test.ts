@@ -57,6 +57,17 @@ describe('Outbox', () => {
     expect(entry?.lastError).toBe('Mesa ocupada');
   });
 
+  it('si el servidor ya la había aplicado, la saca de la cola sin marcarla como fallida', async () => {
+    const outbox = new Outbox(`test-${Math.random()}`);
+    await outbox.enqueue(operation);
+    await outbox.flush(
+      fakeApi(() =>
+        Promise.reject(new ApiError(409, 'IDEMPOTENCY_ALREADY_APPLIED', 'Ya se registró')),
+      ),
+    );
+    expect(await outbox.list()).toHaveLength(0);
+  });
+
   it.each([
     ['sesión vencida', new ApiError(401, 'UNAUTHENTICATED', 'Sesión requerida')],
     ['operación original en curso', new ApiError(409, 'IDEMPOTENCY_IN_PROGRESS', 'En curso')],

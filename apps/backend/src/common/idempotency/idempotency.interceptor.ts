@@ -10,11 +10,12 @@ import {
 import { HTTP_CODE_METADATA } from '@nestjs/common/constants.js';
 import { Reflector } from '@nestjs/core';
 import { ErrorCode } from '@karbon/types';
-import { catchError, from, map, type Observable, of, switchMap, throwError } from 'rxjs';
+import { catchError, from, map, Observable, of, switchMap, throwError } from 'rxjs';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AuthenticatedRequest } from '../auth/authenticated-user.js';
 import { badRequest, conflict } from '../errors/domain-error.js';
+import { idempotencyContext } from './idempotency-context.js';
 
 const HEADER = 'idempotency-key';
 const KEY_PATTERN = /^[\w-]{8,100}$/;
@@ -51,12 +52,18 @@ export class IdempotencyInterceptor implements NestInterceptor {
     return from(this.claim(userId, key, route)).pipe(
       switchMap((stored) => {
         if (stored !== null) return of(stored);
-        return next.handle().pipe(
-          // Solo un fallo de la operación libera la clave para que el cliente pueda reintentar.
+        // El controlador corre dentro del contexto de la clave: su transacción la marca como
+        // confirmada (`markIdempotentWrite`).
+        const handled = new Observable<unknown>((subscriber) =>
+          idempotencyContext.run({ userId, key }, () => next.handle().subscribe(subscriber)),
+        );
+        return handled.pipe(
+          // Un fallo libera la clave para reintentar, salvo que la operación ya se haya
+          // confirmado (el error vino después, p. ej. al imprimir): repetirla la duplicaría.
           catchError((error: unknown) =>
-            from(this.prisma.idempotencyKey.deleteMany({ where: { userId, key } })).pipe(
-              switchMap(() => throwError(() => error)),
-            ),
+            from(
+              this.prisma.idempotencyKey.deleteMany({ where: { userId, key, committedAt: null } }),
+            ).pipe(switchMap(() => throwError(() => error))),
           ),
           // La operación ya se confirmó: si guardar la respuesta falla, la clave NO se libera
           // (liberarla dejaría que un reintento la ejecutara dos veces). Queda "en curso" y se
@@ -95,14 +102,24 @@ export class IdempotencyInterceptor implements NestInterceptor {
         'La clave de idempotencia ya se usó en otra operación',
       );
     }
+    if (existing.statusCode === null && existing.committedAt !== null) {
+      // Se aplicó, pero la respuesta no alcanzó a guardarse (reinicio justo después): nunca se
+      // vuelve a ejecutar. El cliente actualiza y ve el resultado.
+      throw conflict(
+        ErrorCode.IDEMPOTENCY_ALREADY_APPLIED,
+        'La operación ya se registró; actualiza para ver el resultado',
+      );
+    }
     if (existing.statusCode === null) {
-      // Una clave "en curso" más vieja que cualquier operación posible quedó abandonada (el
-      // servidor se reinició a mitad): se reclama de forma atómica y se ejecuta de nuevo.
+      // Una clave "en curso" sin confirmar y más vieja que cualquier transacción posible quedó
+      // abandonada (el servidor se reinició a mitad, antes de confirmar): se reclama de forma
+      // atómica y se ejecuta de nuevo.
       const reclaimed = await this.prisma.idempotencyKey.updateMany({
         where: {
           userId,
           key,
           statusCode: null,
+          committedAt: null,
           createdAt: { lt: new Date(Date.now() - ABANDONED_AFTER_MS) },
         },
         data: { createdAt: new Date() },

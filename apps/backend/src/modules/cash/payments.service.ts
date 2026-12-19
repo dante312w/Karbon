@@ -10,6 +10,7 @@ import {
   PaymentStatus,
 } from '@karbon/types';
 import type { AuthenticatedUser } from '../../common/auth/authenticated-user.js';
+import { markIdempotentWrite } from '../../common/idempotency/idempotency-context.js';
 import { badRequest, conflict, invalid, notFound } from '../../common/errors/domain-error.js';
 import { decimalToMinor, minorToDecimal } from '../../common/money.js';
 import { Prisma, type Order } from '../../generated/prisma/client.js';
@@ -67,6 +68,8 @@ export class PaymentsService {
 
     const order = await this.prisma.$transaction(
       async (tx) => {
+        // Atómico con el cobro: si confirma, la clave idempotente queda confirmada (KRB-06).
+        await markIdempotentWrite(tx);
         const session = await this.cash.requireOpenSession(tx);
         const locked = await this.store.lock(tx, orderId);
         assertOrderEditable(locked.status);
